@@ -34,6 +34,7 @@ const ACTION_OPTIONS: Array<{
   { actionType: "create_project", targetModule: "projets", label: "Nouveau projet (Projets)" },
   { actionType: "add_dispute_note", targetModule: "litiges", label: "Note sur un litige (Litiges)" },
   { actionType: "add_clothing", targetModule: "dressing", label: "Pièce vêtement (Dressing)" },
+  { actionType: "add_book", targetModule: "culture", label: "Livre à lire (Culture)" },
 ];
 
 export const BrainDumpModal: React.FC<BrainDumpModalProps> = ({

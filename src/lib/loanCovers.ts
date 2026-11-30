@@ -11,7 +11,7 @@
  */
 
 import { initialBooks, initialExpos, initialMovies } from "@/lib/initialCultureData";
-import type { BookItem, ExpoItem, MovieItem } from "@/types";
+import type { BookItem, CultureStatus, ExpoItem, MovieItem } from "@/types";
 
 const STORAGE_KEY = "assistantPerso.loanCovers.v1";
 const META_STORAGE_KEY = "assistantPerso.loanMeta.v1";
@@ -263,6 +263,8 @@ export interface CultureBookInput {
     coverUrl?: string | null;
     dueDate?: string | null;
     extended?: boolean;
+    status?: CultureStatus;
+    library?: boolean;
 }
 
 /**
@@ -297,16 +299,21 @@ export function addBooksToCulture(items: CultureBookInput[]): number {
             if (existingTitles.has(norm)) continue;
             existingTitles.add(norm);
 
+            const isLib = item.library ?? true;
             stored.books.unshift({
                 id: `book-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
                 title: cleanTitle,
                 author: item.author?.trim() || "Auteur inconnu",
                 coverUrl: item.coverUrl?.trim() || undefined,
-                status: "reading",
-                library: true,
+                status: item.status ?? "reading",
+                library: isLib || undefined,
                 dueDate: item.dueDate || undefined,
                 extended: item.extended || undefined,
-                notes: item.dueDate ? `BM Lyon — À rendre le ${item.dueDate}` : "BM Lyon",
+                notes: isLib
+                    ? item.dueDate
+                        ? `BM Lyon — À rendre le ${item.dueDate}`
+                        : "BM Lyon"
+                    : undefined,
             });
             added += 1;
         }

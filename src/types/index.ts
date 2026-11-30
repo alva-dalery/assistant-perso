@@ -379,6 +379,7 @@ export interface BrainDumpConfirmAction {
     | "create_project"
     | "add_dispute_note"
     | "add_clothing"
+    | "add_book"
     | "none";
   targetModule: ModuleType;
   moduleLabel: string;
@@ -386,6 +387,7 @@ export interface BrainDumpConfirmAction {
   suggestion: string;
   payload: {
     title?: string;
+    author?: string;
     note?: string;
     time?: string;
     date?: string;

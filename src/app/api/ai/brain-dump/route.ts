@@ -13,6 +13,7 @@ export type BrainDumpActionType =
   | "create_project"
   | "add_dispute_note"
   | "add_clothing"
+  | "add_book"
   | "none";
 
 interface BrainDumpRequest {
@@ -40,6 +41,7 @@ interface BrainDumpResult {
   actionType: BrainDumpActionType;
   payload: {
     title?: string;
+    author?: string;
     note?: string;
     time?: string;
     date?: string;
@@ -76,6 +78,24 @@ function localFallbackClassify(text: string, req: BrainDumpRequest): BrainDumpRe
         title: trimmed.replace(/^(acheter|penser à acheter|prendre)\s+/i, "").trim() || trimmed,
         category: "Courses",
         priceEst: 3.5,
+      },
+    };
+  }
+
+  if (/\b(?:livre|bouquin|roman|bd)\b|^(?:ajoute|ajouter|lire)\s+(?:le\s+livre\s+)?/i.test(lower) && /\b(?:livre|bouquin|roman|bd|lire)\b/i.test(lower)) {
+    const cleanedTitle = trimmed
+      .replace(/^(?:ajoute|ajouter|mets|mettre|note|noter)\s+(?:dans\s+culture\s+)?(?:le\s+livre|la\s+bd|le\s+roman|le\s+bouquin)?\s*/i, "")
+      .replace(/^(?:je\s+veux\s+lire|à\s+lire)\s*[:\-]?\s*/i, "")
+      .trim() || trimmed;
+    return {
+      mode: "local",
+      targetModule: "culture",
+      moduleLabel: "Culture",
+      summary: trimmed,
+      suggestion: `Ajouter « ${cleanedTitle} » dans Culture (titre, auteur et couverture recherchés automatiquement).`,
+      actionType: "add_book",
+      payload: {
+        title: cleanedTitle,
       },
     };
   }
@@ -254,9 +274,10 @@ Tu dois répondre UNIQUEMENT en JSON valide respectant exactement ce schéma :
   "moduleLabel": "Nom lisible en français",
   "summary": "Reformulation courte et claire de la pensée",
   "suggestion": "Explication concise (1 phrase) de l'action qui va être créée",
-  "actionType": "add_reminder" | "add_shopping" | "add_pantry" | "add_project_task" | "create_project" | "add_dispute_note" | "add_clothing",
+  "actionType": "add_reminder" | "add_shopping" | "add_pantry" | "add_project_task" | "create_project" | "add_dispute_note" | "add_clothing" | "add_book",
   "payload": {
-    "title": "Titre concis et actionnable",
+    "title": "Titre concis et actionnable (pour un livre: uniquement le titre du livre)",
+    "author": "Nom de l'auteur si actionType=add_book et mentionné",
     "note": "Détail optionnel",
     "time": "HH:MM (si rappel)",
     "date": "YYYY-MM-DD (si rappel, par défaut ${todayIso()})",
@@ -286,6 +307,7 @@ Tu dois répondre UNIQUEMENT en JSON valide respectant exactement ce schéma :
       "create_project",
       "add_dispute_note",
       "add_clothing",
+      "add_book",
       "none",
     ]);
 

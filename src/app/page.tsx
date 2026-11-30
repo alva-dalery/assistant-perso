@@ -20,6 +20,11 @@ import { HistoriqueModule } from "@/components/modules/HistoriqueModule";
 import { ParametresModule } from "@/components/modules/ParametresModule";
 
 import {
+  addBooksToCulture,
+  coverSrc,
+  lookupBook,
+} from "@/lib/loanCovers";
+import {
   applyCommandUndo,
   loadCommandHistory,
   MAX_HISTORY_ENTRIES,
@@ -1232,6 +1237,49 @@ export default function Home() {
           },
           "Brain Dump"
         );
+        break;
+      }
+      case "add_book": {
+        const rawAuthor = action.payload.author?.trim() || null;
+        void (async () => {
+          let resolvedTitle = title;
+          let resolvedAuthor = rawAuthor;
+          let resolvedCover: string | undefined;
+          try {
+            const found = await lookupBook(title, rawAuthor);
+            if (found.title?.trim()) resolvedTitle = found.title.trim();
+            if (found.authors.length > 0) resolvedAuthor = found.authors.join(", ");
+            for (const candidate of found.covers) {
+              const proxied = coverSrc(candidate);
+              if (!proxied) continue;
+              try {
+                const check = await fetch(proxied);
+                if (check.ok) {
+                  resolvedCover = proxied;
+                  break;
+                }
+              } catch {
+                // essayer la suivante
+              }
+            }
+          } catch {
+            // repli sur le titre brut
+          }
+          const added = addBooksToCulture([
+            {
+              title: resolvedTitle,
+              author: resolvedAuthor,
+              coverUrl: resolvedCover,
+              status: "wishlist",
+              library: false,
+            },
+          ]);
+          showToast(
+            added > 0
+              ? `Livre ajouté dans Culture : « ${resolvedTitle} »`
+              : `« ${resolvedTitle} » est déjà dans Culture`
+          );
+        })();
         break;
       }
       case "add_reminder":
