@@ -739,9 +739,15 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({
           )}
         </div>
 
-        {/* SEPARATE MOOD CHECK-IN CARD */}
-        {onSetMood && (
-          <div className="px-5 pt-3.5 pb-5 rounded-[2rem] bg-white border border-slate-200/80 shadow-sm space-y-2.5">
+        {/* SEPARATE MOOD CHECK-IN CARD + EN COURS DE LECTURE */}
+        {(onSetMood || readingBooks.length > 0) && (
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+            {onSetMood && (
+              <div
+                className={`px-5 pt-3.5 pb-5 rounded-[2rem] bg-white border border-slate-200/80 shadow-sm space-y-2.5 ${
+                  readingBooks.length > 0 ? "lg:col-span-8" : "lg:col-span-12"
+                }`}
+              >
             <div className="flex items-center justify-between gap-2">
               <h3 className="text-sm font-bold text-slate-900 font-jakarta">
                 Comment tu te sens là maintenant ?
@@ -817,6 +823,63 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({
                     → Micro-pas : {moodReply.firstStep}
                   </p>
                 )}
+              </div>
+            )}
+              </div>
+            )}
+
+            {readingBooks.length > 0 && (
+              <div
+                className={`p-5 rounded-[2rem] bg-white border border-slate-200/80 shadow-sm flex flex-col gap-3 ${
+                  onSetMood ? "lg:col-span-4" : "lg:col-span-12"
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <Library className="h-4 w-4 text-indigo-600 shrink-0" />
+                    <h3 className="text-sm font-bold text-slate-900 font-jakarta truncate">
+                      En cours de lecture
+                    </h3>
+                    <span className="text-[11px] font-bold bg-indigo-600 text-white px-2 py-0.5 rounded-full shrink-0">
+                      {readingBooks.length}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => onNavigate("culture")}
+                    title="Ouvrir Culture"
+                    aria-label="Ouvrir Culture"
+                    className="h-8 w-8 rounded-full bg-slate-100 hover:bg-[#121316] text-slate-900 hover:text-white flex items-center justify-center transition-colors shrink-0"
+                  >
+                    <ArrowRight className="h-4 w-4 stroke-[2.75]" />
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-3 gap-2.5">
+                  {readingBooks.map((book) => (
+                    <button
+                      key={book.id}
+                      type="button"
+                      onClick={() => onNavigate("culture")}
+                      title={book.title}
+                      aria-label={book.title}
+                      className="aspect-[2/3] rounded-lg overflow-hidden bg-slate-100 ring-1 ring-black/10 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all"
+                    >
+                      {book.coverUrl ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={book.coverUrl}
+                          alt={book.title}
+                          className="h-full w-full object-cover"
+                        />
+                      ) : (
+                        <div className="h-full w-full bg-indigo-50 flex items-center justify-center">
+                          <Library className="h-5 w-5 text-indigo-500" />
+                        </div>
+                      )}
+                    </button>
+                  ))}
+                </div>
               </div>
             )}
           </div>
@@ -1196,57 +1259,6 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({
             </div>
           );
         })()}
-
-        {/* LIVRES EN COURS DE LECTURE */}
-        {readingBooks.length > 0 && (
-          <div className="bg-white rounded-2xl border border-slate-200/80 p-4 space-y-3 shadow-sm">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <Library className="h-4 w-4 text-indigo-600" />
-                <h3 className="text-sm font-extrabold text-slate-900 tracking-tight">
-                  En cours de lecture
-                </h3>
-                <span className="text-[11px] font-bold bg-indigo-600 text-white px-2 py-0.5 rounded-full">
-                  {readingBooks.length}
-                </span>
-              </div>
-              <button
-                type="button"
-                onClick={() => onNavigate("culture")}
-                className="inline-flex items-center gap-1 text-[11px] font-bold text-indigo-700 hover:text-indigo-900 hover:underline"
-              >
-                <span>Voir dans Culture</span>
-                <ArrowRight className="h-3 w-3" />
-              </button>
-            </div>
-
-            <div className="grid grid-cols-3 sm:grid-cols-6 md:grid-cols-8 lg:grid-cols-10 gap-2.5">
-              {readingBooks.map((book) => (
-                <button
-                  key={book.id}
-                  type="button"
-                  onClick={() => onNavigate("culture")}
-                  title={book.title}
-                  aria-label={book.title}
-                  className="aspect-[2/3] rounded-lg overflow-hidden bg-slate-100 ring-1 ring-black/10 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all"
-                >
-                  {book.coverUrl ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={book.coverUrl}
-                      alt={book.title}
-                      className="h-full w-full object-cover"
-                    />
-                  ) : (
-                    <div className="h-full w-full bg-indigo-50 flex items-center justify-center">
-                      <Library className="h-5 w-5 text-indigo-500" />
-                    </div>
-                  )}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
 
         {/* COLIS EN COURS */}
         {parcels.length > 0 && (
