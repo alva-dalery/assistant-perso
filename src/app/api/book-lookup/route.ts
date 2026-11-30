@@ -234,10 +234,24 @@ function unique(values: Array<string | null | undefined>): string[] {
     return result;
 }
 
+function uniqueAuthors(authors: string[]): string[] {
+    const seen = new Set<string>();
+    const result: string[] = [];
+    for (const a of authors) {
+        const clean = a.trim();
+        if (!clean) continue;
+        const norm = normalize(clean);
+        if (!norm || seen.has(norm)) continue;
+        seen.add(norm);
+        result.push(clean);
+    }
+    return result;
+}
+
 function mergeLookups(base: BookLookupResult, extra: BookLookupResult): BookLookupResult {
     return {
         title: base.title ?? extra.title,
-        authors: base.authors.length > 0 ? base.authors : extra.authors,
+        authors: uniqueAuthors(base.authors.length > 0 ? base.authors : extra.authors),
         covers: unique([...base.covers, ...extra.covers]).slice(0, 6),
     };
 }
