@@ -301,6 +301,126 @@ const LibraryBookCard: React.FC<{
     );
 };
 
+const RegularBookCard: React.FC<{
+    book: BookItem;
+    onUpdate: (patch: Partial<BookItem>) => void;
+    onDelete: () => void;
+}> = ({ book, onUpdate, onDelete }) => {
+    const [editing, setEditing] = useState(false);
+    const [titleDraft, setTitleDraft] = useState(book.title);
+    const [authorDraft, setAuthorDraft] = useState(book.author);
+    const [coverDraft, setCoverDraft] = useState(book.coverUrl ?? "");
+
+    useEffect(() => {
+        setTitleDraft(book.title);
+        setAuthorDraft(book.author);
+        setCoverDraft(book.coverUrl ?? "");
+    }, [book.title, book.author, book.coverUrl]);
+
+    return (
+        <div className="group rounded-2xl bg-white border border-slate-200/70 shadow-sm overflow-hidden flex flex-col">
+            <div className="relative">
+                <Cover url={book.coverUrl} title={book.title} className="aspect-[2/3]" />
+                <button
+                    type="button"
+                    onClick={onDelete}
+                    title="Retirer ce livre"
+                    aria-label="Retirer ce livre"
+                    className="absolute top-2 right-2 p-1.5 rounded-full bg-black/50 text-white opacity-0 group-hover:opacity-100 transition-opacity"
+                >
+                    <Trash2 className="h-3.5 w-3.5" />
+                </button>
+            </div>
+            <div className="p-3 space-y-1.5 flex-1 flex flex-col justify-between">
+                <div>
+                    <p className="text-xs font-extrabold text-slate-900 leading-snug line-clamp-2">
+                        {book.title}
+                    </p>
+                    <p className="text-[11px] text-slate-500 truncate">
+                        {book.author || "Auteur inconnu"}
+                    </p>
+                </div>
+                <div className="flex items-center gap-1.5">
+                    <button
+                        type="button"
+                        onClick={() => setEditing((prev) => !prev)}
+                        title="Modifier le titre, l'auteur ou la couverture"
+                        aria-label={`Modifier ${book.title}`}
+                        aria-expanded={editing}
+                        className="p-0.5 text-slate-400 hover:text-indigo-600 transition-all shrink-0"
+                    >
+                        <PenLine className="h-3.5 w-3.5" />
+                    </button>
+                    <select
+                        value={book.status}
+                        onChange={(event) =>
+                            onUpdate({ status: event.target.value as CultureStatus })
+                        }
+                        className={`flex-1 min-w-0 text-[10px] font-bold rounded-lg border px-2 py-1 ${STATUS_STYLE[book.status]}`}
+                    >
+                        <option value="wishlist">{BOOK_STATUS_LABEL.wishlist}</option>
+                        <option value="reading">{BOOK_STATUS_LABEL.reading}</option>
+                        <option value="owned">{BOOK_STATUS_LABEL.owned}</option>
+                    </select>
+                </div>
+            </div>
+            {editing && (
+                <form
+                    onSubmit={(event) => {
+                        event.preventDefault();
+                        onUpdate({
+                            title: titleDraft.trim() || book.title,
+                            author: authorDraft.trim() || "Auteur inconnu",
+                            coverUrl: coverDraft.trim() || undefined,
+                        });
+                        setEditing(false);
+                    }}
+                    className="p-2 border-t border-slate-100 space-y-1.5"
+                >
+                    <input
+                        autoFocus
+                        value={titleDraft}
+                        onChange={(event) => setTitleDraft(event.target.value)}
+                        placeholder="Titre du livre"
+                        aria-label="Titre du livre"
+                        className="w-full rounded-lg border border-slate-200 px-1.5 py-1 text-[9px] text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-100"
+                    />
+                    <input
+                        value={authorDraft}
+                        onChange={(event) => setAuthorDraft(event.target.value)}
+                        placeholder="Auteur(s)"
+                        aria-label="Auteur du livre"
+                        className="w-full rounded-lg border border-slate-200 px-1.5 py-1 text-[9px] text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-100"
+                    />
+                    <input
+                        value={coverDraft}
+                        onChange={(event) => setCoverDraft(event.target.value)}
+                        placeholder="https://…/couverture.jpg"
+                        inputMode="url"
+                        aria-label={`Lien de l'image de ${book.title}`}
+                        className="w-full rounded-lg border border-slate-200 px-1.5 py-1 text-[9px] text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-100"
+                    />
+                    <div className="flex items-center gap-1">
+                        <button
+                            type="submit"
+                            className="px-2 py-1 rounded-lg bg-indigo-600 text-white text-[9px] font-bold hover:bg-indigo-700 transition-all"
+                        >
+                            Enregistrer
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => setEditing(false)}
+                            className="px-2 py-1 rounded-lg text-slate-500 text-[9px] font-bold hover:bg-slate-100 transition-all"
+                        >
+                            Annuler
+                        </button>
+                    </div>
+                </form>
+            )}
+        </div>
+    );
+};
+
 export const CultureModule: React.FC = () => {
     const [tab, setTab] = useState<"expos" | "books" | "movies">("books");
     const [books, setBooks] = useState<BookItem[]>(initialBooks);
@@ -854,45 +974,20 @@ export const CultureModule: React.FC = () => {
                                     }
                                 />
                             ) : (
-                            <div
-                                key={book.id}
-                                className="group rounded-2xl bg-white border border-slate-200/70 shadow-sm overflow-hidden"
-                            >
-                                <div className="relative">
-                                    <Cover url={book.coverUrl} title={book.title} className="aspect-[2/3]" />
-                                    <button
-                                        onClick={() => setBooks((previous) => previous.filter((item) => item.id !== book.id))}
-                                        title="Retirer ce livre"
-                                        aria-label="Retirer ce livre"
-                                        className="absolute top-2 right-2 p-1.5 rounded-full bg-black/50 text-white opacity-0 group-hover:opacity-100 transition-opacity"
-                                    >
-                                        <Trash2 className="h-3.5 w-3.5" />
-                                    </button>
-                                </div>
-                                <div className="p-3 space-y-1.5">
-                                    <p className="text-xs font-extrabold text-slate-900 leading-snug line-clamp-2">
-                                        {book.title}
-                                    </p>
-                                    <p className="text-[11px] text-slate-500 truncate">{book.author || "Auteur inconnu"}</p>
-                                    <select
-                                        value={book.status}
-                                        onChange={(event) =>
-                                            setBooks((previous) =>
-                                                previous.map((item) =>
-                                                    item.id === book.id
-                                                        ? { ...item, status: event.target.value as CultureStatus }
-                                                        : item
-                                                )
+                                <RegularBookCard
+                                    key={book.id}
+                                    book={book}
+                                    onUpdate={(patch) =>
+                                        setBooks((previous) =>
+                                            previous.map((item) =>
+                                                item.id === book.id ? { ...item, ...patch } : item
                                             )
-                                        }
-                                        className={`w-full text-[10px] font-bold rounded-lg border px-2 py-1 ${STATUS_STYLE[book.status]}`}
-                                    >
-                                        <option value="wishlist">{BOOK_STATUS_LABEL.wishlist}</option>
-                                        <option value="reading">{BOOK_STATUS_LABEL.reading}</option>
-                                        <option value="owned">{BOOK_STATUS_LABEL.owned}</option>
-                                    </select>
-                                </div>
-                            </div>
+                                        )
+                                    }
+                                    onDelete={() =>
+                                        setBooks((previous) => previous.filter((item) => item.id !== book.id))
+                                    }
+                                />
                             )
                         )}
                     </div>
