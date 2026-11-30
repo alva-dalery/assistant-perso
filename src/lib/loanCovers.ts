@@ -262,6 +262,7 @@ export interface CultureBookInput {
     author: string | null;
     coverUrl?: string | null;
     dueDate?: string | null;
+    extended?: boolean;
 }
 
 /**
@@ -302,6 +303,9 @@ export function addBooksToCulture(items: CultureBookInput[]): number {
                 author: item.author?.trim() || "Auteur inconnu",
                 coverUrl: item.coverUrl?.trim() || undefined,
                 status: "reading",
+                library: true,
+                dueDate: item.dueDate || undefined,
+                extended: item.extended || undefined,
                 notes: item.dueDate ? `BM Lyon — À rendre le ${item.dueDate}` : "BM Lyon",
             });
             added += 1;

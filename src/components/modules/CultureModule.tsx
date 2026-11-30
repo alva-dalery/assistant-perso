@@ -2,12 +2,17 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
+    ArrowRight,
     BookOpen,
     CalendarDays,
+    CalendarPlus,
+    Check,
     ExternalLink,
     Film,
+    Library,
     Loader2,
     MapPin,
+    PenLine,
     Plus,
     Search,
     Trash2,
@@ -53,6 +58,44 @@ function newId(prefix: string): string {
     return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 }
 
+function isLibraryBook(book: BookItem): boolean {
+    return Boolean(book.library || book.notes?.startsWith("BM Lyon"));
+}
+
+function bookDueDate(book: BookItem): string | null {
+    return book.dueDate ?? book.notes?.match(/(\d{4}-\d{2}-\d{2})/)?.[1] ?? null;
+}
+
+function addDaysIso(iso: string | null, days: number): string | null {
+    if (!iso) return null;
+    const match = iso.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (!match) return null;
+    const date = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+    date.setDate(date.getDate() + days);
+    const y = date.getFullYear();
+    const m = String(date.getMonth() + 1).padStart(2, "0");
+    const d = String(date.getDate()).padStart(2, "0");
+    return `${y}-${m}-${d}`;
+}
+
+function formatShortDate(iso: string): string {
+    const match = iso.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (!match) return iso;
+    const date = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+    if (Number.isNaN(date.getTime())) return iso;
+    return date.toLocaleDateString("fr-FR", { day: "2-digit", month: "short", year: "numeric" });
+}
+
+function dueTone(iso: string | null): "overdue" | "soon" | "normal" {
+    if (!iso) return "normal";
+    const due = new Date(`${iso}T23:59:59`).getTime();
+    if (Number.isNaN(due)) return "normal";
+    const days = Math.ceil((due - Date.now()) / 86_400_000);
+    if (days < 0) return "overdue";
+    if (days <= 7) return "soon";
+    return "normal";
+}
+
 /** Couverture avec repli élégant si l'image est absente ou cassée. */
 const Cover: React.FC<{
     url?: string;
@@ -83,13 +126,189 @@ const Cover: React.FC<{
     );
 };
 
+const LibraryBookCard: React.FC<{
+    book: BookItem;
+    selected: boolean;
+    onToggleSelect: () => void;
+    onExtend: () => void;
+    onUpdate: (patch: Partial<BookItem>) => void;
+    onDelete: () => void;
+}> = ({ book, selected, onToggleSelect, onExtend, onUpdate, onDelete }) => {
+    const [editing, setEditing] = useState(false);
+    const due = bookDueDate(book);
+    const tone = dueTone(due);
+    const [titleDraft, setTitleDraft] = useState(book.title);
+    const [authorDraft, setAuthorDraft] = useState(book.author);
+    const [dateDraft, setDateDraft] = useState(due ?? "");
+    const [coverDraft, setCoverDraft] = useState(book.coverUrl ?? "");
+
+    useEffect(() => {
+        setTitleDraft(book.title);
+        setAuthorDraft(book.author);
+        setDateDraft(due ?? "");
+        setCoverDraft(book.coverUrl ?? "");
+    }, [book.title, book.author, book.coverUrl, due]);
+
+    return (
+        <div className="relative pt-10 flex flex-col">
+            <div
+                className={`absolute inset-x-0 top-10 bottom-0 rounded-2xl bg-white transition-all ${
+                    selected
+                        ? "border-2 border-amber-500 ring-2 ring-amber-200/70 shadow-sm"
+                        : "border border-amber-200/60 shadow-sm"
+                }`}
+            />
+
+            <div className="relative z-10 px-3 -mt-10">
+                <div className="group relative aspect-[2/3] rounded-[3px] bg-slate-100 overflow-hidden shadow-[0_8px_18px_rgba(15,23,42,0.18)] ring-1 ring-black/5">
+                    <button
+                        type="button"
+                        onClick={onToggleSelect}
+                        aria-label={selected ? `Désélectionner ${book.title}` : `Sélectionner ${book.title}`}
+                        className={`absolute top-1.5 left-1.5 z-10 h-5 w-5 rounded-md border flex items-center justify-center shadow-sm transition-all ${
+                            selected
+                                ? "bg-amber-600 border-amber-600 text-white"
+                                : "bg-white/90 border-slate-300 text-transparent hover:border-amber-500"
+                        }`}
+                    >
+                        <Check className="h-3 w-3" />
+                    </button>
+                    <button
+                        type="button"
+                        onClick={onDelete}
+                        title="Retirer ce livre"
+                        aria-label="Retirer ce livre"
+                        className="absolute top-1.5 right-1.5 z-10 p-1 rounded-full bg-black/50 text-white opacity-0 group-hover:opacity-100 transition-opacity"
+                    >
+                        <Trash2 className="h-3 w-3" />
+                    </button>
+                    <Cover url={book.coverUrl} title={book.title} className="h-full w-full" />
+                </div>
+            </div>
+
+            <div className="relative z-10 p-2.5 pt-2 flex-1 flex flex-col justify-between gap-1.5">
+                <div className="space-y-0.5 text-center">
+                    <p className="text-[11px] font-bold text-slate-800 leading-tight line-clamp-2">
+                        {book.title}
+                    </p>
+                    {book.author && (
+                        <p className="text-[9px] text-slate-500 truncate">{book.author}</p>
+                    )}
+                </div>
+                <div className="flex items-center justify-between gap-1">
+                    <button
+                        type="button"
+                        onClick={() => setEditing((prev) => !prev)}
+                        title="Modifier le titre, l'auteur, la date ou la couverture"
+                        aria-label={`Modifier ${book.title}`}
+                        aria-expanded={editing}
+                        className="p-0.5 text-slate-400 hover:text-amber-700 transition-all shrink-0"
+                    >
+                        <PenLine className="h-3 w-3" />
+                    </button>
+                    {due && (
+                        <span
+                            className={`inline-flex items-center gap-1 text-right text-[9px] font-bold ${
+                                tone === "overdue"
+                                    ? "text-rose-600"
+                                    : tone === "soon"
+                                      ? "text-amber-700"
+                                      : "text-slate-500"
+                            }`}
+                        >
+                            <ArrowRight className="h-2.5 w-2.5 shrink-0" />
+                            <span>{formatShortDate(due)}</span>
+                        </span>
+                    )}
+                </div>
+            </div>
+
+            {editing ? (
+                <form
+                    onSubmit={(event) => {
+                        event.preventDefault();
+                        onUpdate({
+                            title: titleDraft.trim() || book.title,
+                            author: authorDraft.trim() || "Auteur inconnu",
+                            dueDate: dateDraft || undefined,
+                            coverUrl: coverDraft.trim() || undefined,
+                        });
+                        setEditing(false);
+                    }}
+                    className="relative z-10 p-2 border-t border-amber-200/70 space-y-1.5"
+                >
+                    <input
+                        autoFocus
+                        value={titleDraft}
+                        onChange={(event) => setTitleDraft(event.target.value)}
+                        placeholder="Titre du livre"
+                        aria-label="Titre du livre"
+                        className="w-full rounded-lg border border-slate-200 px-1.5 py-1 text-[9px] text-slate-700 focus:outline-none focus:ring-2 focus:ring-amber-100"
+                    />
+                    <input
+                        value={authorDraft}
+                        onChange={(event) => setAuthorDraft(event.target.value)}
+                        placeholder="Auteur(s)"
+                        aria-label="Auteur du livre"
+                        className="w-full rounded-lg border border-slate-200 px-1.5 py-1 text-[9px] text-slate-700 focus:outline-none focus:ring-2 focus:ring-amber-100"
+                    />
+                    <input
+                        type="date"
+                        value={dateDraft}
+                        onChange={(event) => setDateDraft(event.target.value)}
+                        aria-label={`Date de retour de ${book.title}`}
+                        className="w-full rounded-lg border border-slate-200 px-1.5 py-1 text-[9px] text-slate-700 focus:outline-none focus:ring-2 focus:ring-amber-100"
+                    />
+                    <input
+                        value={coverDraft}
+                        onChange={(event) => setCoverDraft(event.target.value)}
+                        placeholder="https://…/couverture.jpg"
+                        inputMode="url"
+                        aria-label={`Lien de l'image de ${book.title}`}
+                        className="w-full rounded-lg border border-slate-200 px-1.5 py-1 text-[9px] text-slate-700 focus:outline-none focus:ring-2 focus:ring-amber-100"
+                    />
+                    <div className="flex items-center gap-1">
+                        <button
+                            type="submit"
+                            className="px-2 py-1 rounded-lg bg-amber-600 text-white text-[9px] font-bold hover:bg-amber-700 transition-all"
+                        >
+                            Enregistrer
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => setEditing(false)}
+                            className="px-2 py-1 rounded-lg text-slate-500 text-[9px] font-bold hover:bg-slate-100 transition-all"
+                        >
+                            Annuler
+                        </button>
+                    </div>
+                </form>
+            ) : !book.extended && due ? (
+                <div className="relative z-10 p-1.5 flex items-center border-t border-amber-200/70">
+                    <button
+                        type="button"
+                        onClick={onExtend}
+                        title="Prolonger de 3 semaines (+21 jours)"
+                        className="flex-1 flex items-center justify-center gap-1 px-2 py-1 rounded-lg text-[9px] font-bold text-emerald-700 hover:bg-emerald-50 transition-all"
+                    >
+                        <CalendarPlus className="h-3 w-3" />
+                        <span>Prolonger</span>
+                    </button>
+                </div>
+            ) : null}
+        </div>
+    );
+};
+
 export const CultureModule: React.FC = () => {
     const [tab, setTab] = useState<"expos" | "books" | "movies">("books");
     const [books, setBooks] = useState<BookItem[]>(initialBooks);
     const [movies, setMovies] = useState<MovieItem[]>(initialMovies);
     const [expos, setExpos] = useState<ExpoItem[]>(initialExpos);
 
-    const [bookFilter, setBookFilter] = useState<"all" | CultureStatus>("all");
+    const [bookFilter, setBookFilter] = useState<"all" | CultureStatus | "library">("all");
+    const [selectedLibraryBooks, setSelectedLibraryBooks] = useState<Record<string, boolean>>({});
+    const [bulkLibraryDueDate, setBulkLibraryDueDate] = useState("");
     const [movieFilter, setMovieFilter] = useState<"all" | CultureStatus>("all");
     const [cityFilter, setCityFilter] = useState("");
 
@@ -161,9 +380,16 @@ export const CultureModule: React.FC = () => {
         return () => clearTimeout(timer);
     }, [feedback]);
 
+    const libraryBooks = useMemo(() => books.filter((book) => isLibraryBook(book)), [books]);
+
     const filteredBooks = useMemo(
-        () => (bookFilter === "all" ? books : books.filter((book) => book.status === bookFilter)),
-        [books, bookFilter]
+        () =>
+            bookFilter === "all"
+                ? books
+                : bookFilter === "library"
+                  ? libraryBooks
+                  : books.filter((book) => book.status === bookFilter),
+        [books, libraryBooks, bookFilter]
     );
     const filteredMovies = useMemo(
         () => (movieFilter === "all" ? movies : movies.filter((movie) => movie.status === movieFilter)),
@@ -403,6 +629,7 @@ export const CultureModule: React.FC = () => {
                             {(
                                 [
                                     ["all", `Tous (${books.length})`],
+                                    ["library", `Bibliothèque Lyon (${libraryBooks.length})`],
                                     ["wishlist", `À lire (${books.filter((b) => b.status === "wishlist").length})`],
                                     ["reading", `En cours (${books.filter((b) => b.status === "reading").length})`],
                                     ["owned", `Ma bibliothèque (${books.filter((b) => b.status === "owned").length})`],
@@ -410,7 +637,10 @@ export const CultureModule: React.FC = () => {
                             ).map(([value, label]) => (
                                 <button
                                     key={value}
-                                    onClick={() => setBookFilter(value)}
+                                    onClick={() => {
+                                        setBookFilter(value);
+                                        setSelectedLibraryBooks({});
+                                    }}
                                     className={`px-3 py-1.5 rounded-xl text-[11px] font-bold border transition-all ${bookFilter === value
                                             ? "bg-slate-900 text-white border-slate-900"
                                             : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
@@ -492,8 +722,146 @@ export const CultureModule: React.FC = () => {
                         <p className="text-xs text-slate-500 p-4">Aucun livre dans cette catégorie.</p>
                     )}
 
-                    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
-                        {filteredBooks.map((book) => (
+                    {(() => {
+                        const visibleLibrary = filteredBooks.filter(isLibraryBook);
+                        if (visibleLibrary.length === 0) return null;
+                        const selectedCount = visibleLibrary.filter((b) => selectedLibraryBooks[b.id]).length;
+                        const allSelected = selectedCount === visibleLibrary.length;
+                        const extendableSelectedCount = visibleLibrary.filter(
+                            (b) => selectedLibraryBooks[b.id] && !b.extended && Boolean(bookDueDate(b))
+                        ).length;
+                        const firstSelectedDue =
+                            visibleLibrary
+                                .map((b) => (selectedLibraryBooks[b.id] ? bookDueDate(b) : null))
+                                .find((d): d is string => Boolean(d)) ??
+                            new Date().toISOString().slice(0, 10);
+                        const suggestedBulkDue = addDaysIso(firstSelectedDue, 21) ?? "";
+                        const effectiveBulkDue = bulkLibraryDueDate || suggestedBulkDue;
+
+                        return (
+                            <div className="rounded-2xl bg-amber-50/60 border border-amber-200/70 p-3 space-y-2">
+                                <div className="flex flex-wrap items-center justify-between gap-2">
+                                    <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-amber-700">
+                                        <Library className="h-3.5 w-3.5" />
+                                        Bibliothèque Lyon ({visibleLibrary.length})
+                                    </p>
+                                    <button
+                                        type="button"
+                                        onClick={() => {
+                                            if (allSelected) {
+                                                setSelectedLibraryBooks({});
+                                            } else {
+                                                const next: Record<string, boolean> = {};
+                                                for (const b of visibleLibrary) next[b.id] = true;
+                                                setSelectedLibraryBooks(next);
+                                            }
+                                        }}
+                                        className="px-2 py-1 rounded-lg bg-white border border-amber-200 text-[10px] font-bold text-amber-800 hover:bg-amber-100/70 transition-all"
+                                    >
+                                        {allSelected ? "Tout désélectionner" : "Tout sélectionner"}
+                                    </button>
+                                </div>
+
+                                {selectedCount > 0 && (
+                                    <div className="flex flex-wrap items-center gap-2 rounded-xl bg-white border border-amber-200/80 px-2.5 py-2">
+                                        <span className="text-[10px] font-bold text-slate-600">
+                                            {selectedCount} sélectionné{selectedCount > 1 ? "s" : ""}
+                                        </span>
+                                        {extendableSelectedCount > 0 && (
+                                            <button
+                                                type="button"
+                                                onClick={() => {
+                                                    setBooks((previous) =>
+                                                        previous.map((item) => {
+                                                            if (!selectedLibraryBooks[item.id] || item.extended) {
+                                                                return item;
+                                                            }
+                                                            const nextDue = addDaysIso(bookDueDate(item), 21);
+                                                            if (!nextDue) return item;
+                                                            return { ...item, dueDate: nextDue, extended: true };
+                                                        })
+                                                    );
+                                                    setSelectedLibraryBooks({});
+                                                }}
+                                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-[10px] font-bold hover:bg-emerald-700 transition-all"
+                                            >
+                                                <CalendarPlus className="h-3 w-3" />
+                                                <span>Prolonger (+3 sem.)</span>
+                                            </button>
+                                        )}
+                                        <form
+                                            onSubmit={(event) => {
+                                                event.preventDefault();
+                                                if (!effectiveBulkDue) return;
+                                                setBooks((previous) =>
+                                                    previous.map((item) =>
+                                                        selectedLibraryBooks[item.id]
+                                                            ? { ...item, dueDate: effectiveBulkDue }
+                                                            : item
+                                                    )
+                                                );
+                                                setSelectedLibraryBooks({});
+                                                setBulkLibraryDueDate("");
+                                            }}
+                                            className="flex items-center gap-1.5 ml-auto"
+                                        >
+                                            <input
+                                                type="date"
+                                                value={effectiveBulkDue}
+                                                onChange={(event) => setBulkLibraryDueDate(event.target.value)}
+                                                aria-label="Date de retour pour la sélection"
+                                                className="rounded-lg border border-slate-200 px-2 py-1 text-[10px] text-slate-700 focus:outline-none focus:ring-2 focus:ring-amber-200"
+                                            />
+                                            <button
+                                                type="submit"
+                                                disabled={!effectiveBulkDue}
+                                                className="px-2.5 py-1 rounded-lg bg-amber-600 text-white text-[10px] font-bold hover:bg-amber-700 disabled:opacity-40 transition-all"
+                                            >
+                                                Appliquer date
+                                            </button>
+                                        </form>
+                                    </div>
+                                )}
+                            </div>
+                        );
+                    })()}
+
+                    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-x-3 gap-y-4">
+                        {filteredBooks.map((book) =>
+                            isLibraryBook(book) ? (
+                                <LibraryBookCard
+                                    key={book.id}
+                                    book={book}
+                                    selected={Boolean(selectedLibraryBooks[book.id])}
+                                    onToggleSelect={() =>
+                                        setSelectedLibraryBooks((prev) => ({
+                                            ...prev,
+                                            [book.id]: !prev[book.id],
+                                        }))
+                                    }
+                                    onExtend={() => {
+                                        const nextDue = addDaysIso(bookDueDate(book), 21);
+                                        if (!nextDue) return;
+                                        setBooks((previous) =>
+                                            previous.map((item) =>
+                                                item.id === book.id
+                                                    ? { ...item, dueDate: nextDue, extended: true }
+                                                    : item
+                                            )
+                                        );
+                                    }}
+                                    onUpdate={(patch) =>
+                                        setBooks((previous) =>
+                                            previous.map((item) =>
+                                                item.id === book.id ? { ...item, ...patch } : item
+                                            )
+                                        )
+                                    }
+                                    onDelete={() =>
+                                        setBooks((previous) => previous.filter((item) => item.id !== book.id))
+                                    }
+                                />
+                            ) : (
                             <div
                                 key={book.id}
                                 className="group rounded-2xl bg-white border border-slate-200/70 shadow-sm overflow-hidden"
@@ -533,7 +901,8 @@ export const CultureModule: React.FC = () => {
                                     </select>
                                 </div>
                             </div>
-                        ))}
+                            )
+                        )}
                     </div>
                 </div>
             )}

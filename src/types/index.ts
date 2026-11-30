@@ -290,6 +290,9 @@ export interface BookItem {
   coverUrl?: string;
   status: CultureStatus;
   notes?: string;
+  library?: boolean;
+  dueDate?: string;
+  extended?: boolean;
 }
 
 export interface MovieItem {

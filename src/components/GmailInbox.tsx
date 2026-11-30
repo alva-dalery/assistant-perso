@@ -393,8 +393,9 @@ const LoanCard: React.FC<LoanCardProps> = ({
             author: displayAuthor,
             coverUrl: coverUrl ?? rawCover,
             dueDate: effectiveDueDate,
+            extended,
         });
-    }, [displayTitle, displayAuthor, coverUrl, rawCover, effectiveDueDate, onResolvedInfo]);
+    }, [displayTitle, displayAuthor, coverUrl, rawCover, effectiveDueDate, extended, onResolvedInfo]);
 
     return (
         <div className="relative pt-10 flex flex-col">
@@ -617,6 +618,7 @@ const LoanCard: React.FC<LoanCardProps> = ({
                                         author: displayAuthor,
                                         coverUrl: coverUrl ?? rawCover,
                                         dueDate: effectiveDueDate,
+                                        extended,
                                     })
                                 }
                                 title="Valider et ajouter dans Culture"
@@ -2758,6 +2760,7 @@ export const GmailInbox: React.FC<GmailInboxProps> = ({
                     author: meta?.author ?? (loan.author ? titleCase(loan.author) : null),
                     coverUrl: coverSrc(coverOverrides[key]),
                     dueDate: loanDueOverrides[extKey] ?? loan.dueDate,
+                    extended: Boolean(loanExtensions[extKey]),
                 }
             );
             next[key] = true;
