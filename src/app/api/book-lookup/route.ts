@@ -25,6 +25,20 @@ const BLOCKED_IMAGE_DOMAINS = [
     "depositphotos.com",
     "ytimg.com",
     "img.lisez.com",
+    "licdn.com",
+];
+
+const BLOCKED_IMAGE_KEYWORDS = /\b(?:mockup|mock-up|3d|affiche|poster|flyer|recto-verso|capture|screenshot|banni[eè]re|banner)\b/i;
+
+const PREFERRED_BOOK_HOSTS = [
+    "fnac-static.com",
+    "di-static.com",
+    "media-amazon.com",
+    "abebooks.com",
+    "babelio.com",
+    "decitre.fr",
+    "cultura.com",
+    "mollat.com",
 ];
 
 function normalize(value: string): string {
@@ -478,23 +492,32 @@ async function duckDuckGoImageQuery(query: string): Promise<string[]> {
     const data = (await imgResponse.json()) as {
         results?: Array<{
             image?: string;
+            title?: string;
             width?: number;
             height?: number;
         }>;
     };
 
-    const covers: string[] = [];
+    const candidates: Array<{ url: string; score: number }> = [];
     for (const item of data.results ?? []) {
         const url = item.image;
         if (!url || !/^https?:\/\//i.test(url)) continue;
         const lower = url.toLowerCase();
         if (BLOCKED_IMAGE_DOMAINS.some((domain) => lower.includes(domain))) continue;
-        if (item.width && item.height && item.width / item.height > 2.0) continue;
-        covers.push(url);
-        if (covers.length >= 5) break;
+        if (BLOCKED_IMAGE_KEYWORDS.test(url) || BLOCKED_IMAGE_KEYWORDS.test(item.title ?? "")) {
+            continue;
+        }
+        // Exclure les images paysage / bannières (une couverture à plat est en format portrait)
+        if (item.width && item.height && item.height < item.width * 0.95) continue;
+
+        let score = 0;
+        if (item.width && item.height && item.height >= item.width * 1.2) score += 2;
+        if (PREFERRED_BOOK_HOSTS.some((host) => lower.includes(host))) score += 3;
+        candidates.push({ url, score });
     }
 
-    return unique(covers);
+    candidates.sort((a, b) => b.score - a.score);
+    return unique(candidates.map((c) => c.url)).slice(0, 5);
 }
 
 function isbn13To10(isbn13: string): string | null {

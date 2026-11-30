@@ -307,6 +307,7 @@ const RegularBookCard: React.FC<{
     onDelete: () => void;
 }> = ({ book, onUpdate, onDelete }) => {
     const [editing, setEditing] = useState(false);
+    const [searching, setSearching] = useState(false);
     const [titleDraft, setTitleDraft] = useState(book.title);
     const [authorDraft, setAuthorDraft] = useState(book.author);
     const [coverDraft, setCoverDraft] = useState(book.coverUrl ?? "");
@@ -316,6 +317,36 @@ const RegularBookCard: React.FC<{
         setAuthorDraft(book.author);
         setCoverDraft(book.coverUrl ?? "");
     }, [book.title, book.author, book.coverUrl]);
+
+    const refreshBookMetadata = async () => {
+        setSearching(true);
+        try {
+            const found = await lookupBook(
+                titleDraft.trim() || book.title,
+                authorDraft.trim() && authorDraft.trim() !== "Auteur inconnu"
+                    ? authorDraft.trim()
+                    : null,
+                { force: true }
+            );
+            if (found.title) setTitleDraft(found.title);
+            if (found.authors.length > 0) setAuthorDraft(found.authors.join(", "));
+            for (const candidate of found.covers) {
+                const proxied = coverSrc(candidate);
+                if (!proxied) continue;
+                try {
+                    const check = await fetch(proxied);
+                    if (check.ok) {
+                        setCoverDraft(proxied);
+                        break;
+                    }
+                } catch {
+                    // essayer la couverture suivante
+                }
+            }
+        } finally {
+            setSearching(false);
+        }
+    };
 
     return (
         <div className="group rounded-2xl bg-white border border-slate-200/70 shadow-sm overflow-hidden flex flex-col">
@@ -413,6 +444,20 @@ const RegularBookCard: React.FC<{
                             className="px-2 py-1 rounded-lg text-slate-500 text-[9px] font-bold hover:bg-slate-100 transition-all"
                         >
                             Annuler
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => void refreshBookMetadata()}
+                            disabled={searching}
+                            title="Rechercher la couverture à plat et les infos"
+                            className="ml-auto inline-flex items-center gap-1 px-1.5 py-1 rounded-lg bg-indigo-50 text-indigo-700 text-[9px] font-bold hover:bg-indigo-100 disabled:opacity-50 transition-all"
+                        >
+                            {searching ? (
+                                <Loader2 className="h-2.5 w-2.5 animate-spin" />
+                            ) : (
+                                <Search className="h-2.5 w-2.5" />
+                            )}
+                            <span>Auto</span>
                         </button>
                     </div>
                 </form>
