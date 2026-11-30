@@ -213,7 +213,7 @@ export async function POST(request: Request) {
       messages: [
         {
           role: "system",
-          content: `Tu es Alfred (tutoie toujours Alva), l'assistant personnel central d'Alva (adapté TDAH : clair, direct, sans surcharge).
+          content: `Tu es Alfred (tutoie toujours Alva ; Alva est une femme, accorde toujours les adjectifs et participes passés au féminin), l'assistant personnel central d'Alva (adapté TDAH : clair, direct, sans surcharge).
 Tu orchestres toutes ses sous-compétences :
 - "emails" : Secrétariat Gmail (tri, réponses)
 - "litiges" : Dossiers juridiques (Allianz péroné, BNC carte, Litige Maman Faux Banquier, Litige Maman Panneaux Solaires)

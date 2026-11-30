@@ -967,10 +967,10 @@ export const SanteModule: React.FC<SanteModuleProps> = ({
 
         <div className="flex flex-wrap gap-2">
           {[
-            { id: "bloque", label: "🌪️ Bloqué / Procrastination" },
-            { id: "anxieux", label: "⚡ Anxieux / Oppressé" },
-            { id: "fatigue", label: "🪫 Fatigué / Déchargé" },
-            { id: "focus", label: "🎯 Clair & Focus" },
+            { id: "bloque", label: "🌪️ Bloquée / Procrastination" },
+            { id: "anxieux", label: "⚡ Anxieuse / Oppressée" },
+            { id: "fatigue", label: "🪫 Fatiguée / Déchargée" },
+            { id: "focus", label: "🎯 Claire & Focus" },
           ].map((m) => (
             <button
               key={m.id}

@@ -141,7 +141,7 @@ export async function POST(request: Request) {
       messages: [
         {
           role: "system",
-          content: `Tu es un accompagnant spécialisé TDAH (tutoie toujours Alva) & Trouble Anxieux Généralisé (TAG), chaleureux, concret, zéro culpabilité, phrases courtes.
+          content: `Tu es un accompagnant spécialisé TDAH (tutoie toujours Alva ; Alva est une femme, accorde toujours les adjectifs et participes passés au féminin) & Trouble Anxieux Généralisé (TAG), chaleureux, concret, zéro culpabilité, phrases courtes.
 Énergie du jour de l'utilisateur : ${body.energyToday ?? "medium"}.
 Humeur du moment : ${body.moodToday ?? "non précisée"}.
 ${modePrompt}

@@ -226,16 +226,16 @@ interface DashboardModuleProps {
 
 const DASHBOARD_MOODS: Array<{ id: MoodState; image: string; label: string; prompt: string }> = [
   { id: "enthousiaste", image: "/moods/enthousiaste.png", label: "Enthousiaste", prompt: "Quelle idée ou quel projet veux-tu lancer ?" },
-  { id: "bien", image: "/moods/bien.png", label: "Joyeux", prompt: "Sur quoi veux-tu avancer sereinement aujourd'hui ?" },
-  { id: "reconnaissant", image: "/moods/reconnaissant.png", label: "Apaisé", prompt: "Demande-moi n'importe quoi..." },
+  { id: "bien", image: "/moods/bien.png", label: "Joyeuse", prompt: "Sur quoi veux-tu avancer sereinement aujourd'hui ?" },
+  { id: "reconnaissant", image: "/moods/reconnaissant.png", label: "Apaisée", prompt: "Demande-moi n'importe quoi..." },
   { id: "energique", image: "/moods/energique.png", label: "Énergique", prompt: "Profite de ton élan : quelle priorité on attaque ?" },
   { id: "sensible", image: "/moods/sensible.png", label: "Sensible", prompt: "Besoin d'alléger la journée ou de trier en douceur ?" },
-  { id: "disperse", image: "/moods/disperse.png", label: "Dispersé", prompt: "Vide tout ce que tu as en tête, je trie pour toi..." },
-  { id: "ennuye", image: "/moods/ennuye.png", label: "Lassé", prompt: "Envie d'une micro-étape rapide de 2 min pour démarrer ?" },
-  { id: "anxieux", image: "/moods/anxieux.png", label: "Anxieux", prompt: "Pose ce qui t'inquiète ici, on fait redescendre la pression..." },
-  { id: "enerve", image: "/moods/enerve.png", label: "Énervé", prompt: "Besoin de souffler ou de rédiger une réponse posée ?" },
-  { id: "bloque", image: "/moods/bloque.png", label: "Bloqué", prompt: "Sur quelle tâche bloques-tu ? On la découpe en 2 min..." },
-  { id: "epuise", image: "/moods/epuise.png", label: "Épuisé", prompt: "Qu'est-ce qu'on peut reporter à demain sans culpabilité ?" },
+  { id: "disperse", image: "/moods/disperse.png", label: "Dispersée", prompt: "Vide tout ce que tu as en tête, je trie pour toi..." },
+  { id: "ennuye", image: "/moods/ennuye.png", label: "Lassée", prompt: "Envie d'une micro-étape rapide de 2 min pour démarrer ?" },
+  { id: "anxieux", image: "/moods/anxieux.png", label: "Anxieuse", prompt: "Pose ce qui t'inquiète ici, on fait redescendre la pression..." },
+  { id: "enerve", image: "/moods/enerve.png", label: "Énervée", prompt: "Besoin de souffler ou de rédiger une réponse posée ?" },
+  { id: "bloque", image: "/moods/bloque.png", label: "Bloquée", prompt: "Sur quelle tâche bloques-tu ? On la découpe en 2 min..." },
+  { id: "epuise", image: "/moods/epuise.png", label: "Épuisée", prompt: "Qu'est-ce qu'on peut reporter à demain sans culpabilité ?" },
   { id: "coupable", image: "/moods/coupable.png", label: "Coupable", prompt: "On pose le poids et on choisit 1 seul petit geste doux..." },
 ];
 
