@@ -94,7 +94,7 @@ export const CultureModule: React.FC = () => {
     const [cityFilter, setCityFilter] = useState("");
 
     const [feedback, setFeedback] = useState<string | null>(null);
-    const hydrated = useRef(false);
+    const [loaded, setLoaded] = useState(false);
 
     // Formulaires
     const [showBookForm, setShowBookForm] = useState(false);
@@ -123,22 +123,28 @@ export const CultureModule: React.FC = () => {
     const [expoImage, setExpoImage] = useState("");
 
     useEffect(() => {
-        try {
-            const raw = window.localStorage.getItem(STORAGE_KEY);
-            if (raw) {
-                const parsed = JSON.parse(raw) as Partial<StoredCulture>;
-                if (Array.isArray(parsed.books)) setBooks(parsed.books);
-                if (Array.isArray(parsed.movies)) setMovies(parsed.movies);
-                if (Array.isArray(parsed.expos)) setExpos(parsed.expos);
+        const readFromStorage = () => {
+            try {
+                const raw = window.localStorage.getItem(STORAGE_KEY);
+                if (raw) {
+                    const parsed = JSON.parse(raw) as Partial<StoredCulture>;
+                    if (Array.isArray(parsed.books)) setBooks(parsed.books);
+                    if (Array.isArray(parsed.movies)) setMovies(parsed.movies);
+                    if (Array.isArray(parsed.expos)) setExpos(parsed.expos);
+                }
+            } catch {
+                // stockage indisponible : on garde les données de démarrage
             }
-        } catch {
-            // stockage indisponible : on garde les données de démarrage
-        }
-        hydrated.current = true;
+        };
+        readFromStorage();
+        setLoaded(true);
+
+        window.addEventListener("assistantPerso:cultureUpdated", readFromStorage);
+        return () => window.removeEventListener("assistantPerso:cultureUpdated", readFromStorage);
     }, []);
 
     useEffect(() => {
-        if (!hydrated.current) return;
+        if (!loaded) return;
         try {
             window.localStorage.setItem(
                 STORAGE_KEY,
@@ -147,7 +153,7 @@ export const CultureModule: React.FC = () => {
         } catch {
             // quota / navigation privée : on ignore
         }
-    }, [books, movies, expos]);
+    }, [loaded, books, movies, expos]);
 
     useEffect(() => {
         if (!feedback) return;

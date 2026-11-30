@@ -308,6 +308,7 @@ export function addBooksToCulture(items: CultureBookInput[]): number {
         }
 
         window.localStorage.setItem(CULTURE_STORAGE_KEY, JSON.stringify(stored));
+        window.dispatchEvent(new Event("assistantPerso:cultureUpdated"));
         return added;
     } catch {
         return 0;
@@ -336,6 +337,7 @@ export function removeBooksFromCulture(titles: string[]): number {
             CULTURE_STORAGE_KEY,
             JSON.stringify({ ...parsed, books: remaining })
         );
+        window.dispatchEvent(new Event("assistantPerso:cultureUpdated"));
         return removed;
     } catch {
         return 0;
