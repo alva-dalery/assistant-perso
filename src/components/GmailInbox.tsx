@@ -231,7 +231,7 @@ type Filter =
 const PAGE_SIZE = 80;
 const MAX_MESSAGES = 2000;
 const INBOX_CACHE_KEY = "assistantPerso.inboxCache.v2";
-const DETAIL_CACHE_KEY = "assistantPerso.detailCache.v3";
+const DETAIL_CACHE_KEY = "assistantPerso.detailCache.v4";
 const INVOICE_BATCH_CHUNK = 5;
 
 function formatDate(iso: string): string {
@@ -1369,8 +1369,24 @@ export const GmailInbox: React.FC<GmailInboxProps> = ({
         return best && score(best) > 0 ? best.path : "";
     }, [folders]);
 
+    const libraryFolderPath = useMemo(() => {
+        const norm = (value: string) =>
+            value.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
+        const match =
+            folders.find(
+                (folder) =>
+                    norm(folder.label) === "bibliotheque" ||
+                    norm(folder.path).endsWith("bibliotheque")
+            ) ?? folders.find((folder) => norm(folder.label).includes("bibliotheque"));
+        return match?.path ?? "";
+    }, [folders]);
+
     useEffect(() => {
         if (!detail) return;
+        if (detail.category === "bibliotheque" && libraryFolderPath && !folderTarget) {
+            setFolderTarget(libraryFolderPath);
+            return;
+        }
         if (detail.tracking || detail.category === "commande") {
             if (!commandFolder || !folders.some((folder) => folder.path === commandFolder)) {
                 setCommandFolder(defaultCommandFolder);
@@ -1379,7 +1395,7 @@ export const GmailInbox: React.FC<GmailInboxProps> = ({
                 setFolderTarget(defaultCommandFolder);
             }
         }
-    }, [detail, folders, commandFolder, folderTarget, defaultCommandFolder]);
+    }, [detail, folders, commandFolder, folderTarget, defaultCommandFolder, libraryFolderPath]);
 
     const toReply = useMemo(() => messages.filter((message) => message.needsReply), [messages]);
     const toRead = useMemo(
@@ -2703,12 +2719,22 @@ export const GmailInbox: React.FC<GmailInboxProps> = ({
         saveLoanDueOverrides(nextDates);
     }
 
-    /** Valide un livre et l'ajoute dans le module Culture. */
+    /** Valide un livre, l'ajoute dans Culture et range le mail dans Bibliothèque si tous les livres sont validés. */
     function validateLoanToCulture(key: string, info: CultureBookInput) {
         const added = addBooksToCulture([info]);
         const next = { ...validatedLoans, [key]: true };
         setValidatedLoans(next);
         saveValidatedLoans(next);
+
+        const allDone =
+            Boolean(detail?.loans?.length) &&
+            (detail?.loans ?? []).every((loan) => next[loanCoverKey(loan.title, loan.author)]);
+
+        if (allDone && libraryFolderPath) {
+            void moveTo(libraryFolderPath);
+            return;
+        }
+
         setFeedback(
             added > 0
                 ? `« ${info.title} » ajouté dans Culture.`
@@ -2716,7 +2742,7 @@ export const GmailInbox: React.FC<GmailInboxProps> = ({
         );
     }
 
-    /** Valide tous les livres sélectionnés et les ajoute dans le module Culture. */
+    /** Valide tous les livres sélectionnés, les ajoute dans Culture et range le mail dans Bibliothèque. */
     function validateSelectedLoansToCulture(loans: BookLoan[]) {
         const items: CultureBookInput[] = [];
         const next = { ...validatedLoans };
@@ -2741,6 +2767,12 @@ export const GmailInbox: React.FC<GmailInboxProps> = ({
         setValidatedLoans(next);
         saveValidatedLoans(next);
         setSelectedLoans({});
+
+        if (libraryFolderPath) {
+            void moveTo(libraryFolderPath);
+            return;
+        }
+
         setFeedback(
             added > 0
                 ? `${added} livre${added > 1 ? "s ajoutés" : " ajouté"} dans Culture.`
@@ -4510,6 +4542,30 @@ export const GmailInbox: React.FC<GmailInboxProps> = ({
                                     </div>
                                     );
                                 })()}
+
+                                {detail.category === "bibliotheque" && (!detail.loans || detail.loans.length === 0) && (
+                                    <div className="mt-3 rounded-2xl bg-amber-50/70 border border-amber-200/80 p-3 flex flex-wrap items-center justify-between gap-2">
+                                        <div className="flex items-center gap-2 min-w-0">
+                                            <Library className="h-4 w-4 text-amber-700 shrink-0" />
+                                            <p className="text-[11px] font-semibold text-amber-900">
+                                                Rappel bibliothèque — Valider pour ranger ce mail dans le dossier Gmail « Bibliothèque ».
+                                            </p>
+                                        </div>
+                                        <button
+                                            type="button"
+                                            disabled={moving || (!libraryFolderPath && !folderTarget)}
+                                            onClick={() => void moveTo(libraryFolderPath || folderTarget)}
+                                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-600 text-white text-[11px] font-bold hover:bg-amber-700 disabled:opacity-50 transition-all shrink-0"
+                                        >
+                                            {moving ? (
+                                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                            ) : (
+                                                <CheckCircle2 className="h-3.5 w-3.5" />
+                                            )}
+                                            <span>Valider et ranger dans Bibliothèque</span>
+                                        </button>
+                                    </div>
+                                )}
 
                                 {detail.loans && detail.loans.length > 0 && (() => {
                                     const loanKeys = detail.loans.map(

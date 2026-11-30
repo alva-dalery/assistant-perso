@@ -1361,15 +1361,13 @@ export function extractBookLoans(input: {
         return [];
     }
 
-    // Un mail de rappel d'échéance sans liste structurée d'ouvrages ne doit pas afficher « Livres empruntés ».
+    // Un mail de rappel d'échéance / retard ne doit pas afficher « Livres empruntés ».
     const isReminderSubject =
-        /\b(?:arriver\s+[àa]\s+[ée]ch[ée]ance|vont\s+(?:prochainement|bient[ôo]t)\s+arriver|rappel\s+(?:de\s+)?pr[êe]t)\b/i.test(
+        !/re[çc]u/i.test(input.subject) &&
+        /\b(?:rappel|[ée]ch[ée]ance|retard|arriver\s+[àa]\s+[ée]ch[ée]ance|pensez\s+[àa]\s+rendre)\b/i.test(
             input.subject
         );
-    const hasStructuredBooks =
-        /\[(?:livre?|bd|dvd|cd|revue|audio|doc)/i.test(input.text) ||
-        /^(?:titre|document|ouvrage)\s*[:\-]/im.test(input.text);
-    if (isReminderSubject && !hasStructuredBooks) {
+    if (isReminderSubject) {
         return [];
     }
 
