@@ -59,6 +59,7 @@ import {
     loadValidatedLoans,
     loanCoverKey,
     lookupBook,
+    removeBooksFromCulture,
     saveCoverOverrides,
     saveLoanDueOverrides,
     saveLoanExtensions,
@@ -312,6 +313,7 @@ interface LoanCardProps {
     /** Indique si le livre a déjà été validé dans Culture. */
     validated?: boolean;
     onValidate?: (info: CultureBookInput) => void;
+    onUnvalidate?: (title: string) => void;
     onResolvedInfo?: (info: CultureBookInput) => void;
     selected?: boolean;
     onToggleSelect?: () => void;
@@ -330,6 +332,7 @@ const LoanCard: React.FC<LoanCardProps> = ({
     onExtend,
     validated = false,
     onValidate,
+    onUnvalidate,
     onResolvedInfo,
     selected = false,
     onToggleSelect,
@@ -596,10 +599,15 @@ const LoanCard: React.FC<LoanCardProps> = ({
                     )}
                     {onValidate && (
                         validated ? (
-                            <span className="flex-1 inline-flex items-center justify-center gap-1 px-1.5 py-1 rounded-lg text-[9px] font-bold text-indigo-700 bg-indigo-50/80">
+                            <button
+                                type="button"
+                                onClick={() => onUnvalidate?.(displayTitle)}
+                                title="Retirer de Culture"
+                                className="flex-1 inline-flex items-center justify-center gap-1 px-1.5 py-1 rounded-lg text-[9px] font-bold text-indigo-700 bg-indigo-50/80 hover:bg-rose-50 hover:text-rose-700 transition-all"
+                            >
                                 <CheckCircle2 className="h-3 w-3 shrink-0" />
                                 <span>Culture</span>
-                            </span>
+                            </button>
                         ) : (
                             <button
                                 type="button"
@@ -2740,6 +2748,41 @@ export const GmailInbox: React.FC<GmailInboxProps> = ({
         );
     }
 
+    /** Retire un livre validé du module Culture. */
+    function unvalidateLoanFromCulture(key: string, title: string) {
+        removeBooksFromCulture([title]);
+        const next = { ...validatedLoans };
+        delete next[key];
+        setValidatedLoans(next);
+        saveValidatedLoans(next);
+        setFeedback(`« ${title} » retiré de Culture.`);
+    }
+
+    /** Retire tous les livres sélectionnés du module Culture. */
+    function unvalidateSelectedLoansFromCulture(loans: BookLoan[]) {
+        const titles: string[] = [];
+        const next = { ...validatedLoans };
+        for (const loan of loans) {
+            const key = loanCoverKey(loan.title, loan.author);
+            const extKey = `${key}|${loan.dueDate ?? ""}`;
+            if (!selectedLoans[extKey]) continue;
+            const resolved = loanResolvedRef.current[extKey];
+            const meta = loanMetaOverrides[key];
+            titles.push(resolved?.title ?? meta?.title ?? titleCase(loan.title));
+            delete next[key];
+        }
+        if (titles.length === 0) return;
+        const removed = removeBooksFromCulture(titles);
+        setValidatedLoans(next);
+        saveValidatedLoans(next);
+        setSelectedLoans({});
+        setFeedback(
+            removed > 0
+                ? `${removed} livre${removed > 1 ? "s retirés" : " retiré"} de Culture.`
+                : "Validation annulée."
+        );
+    }
+
     /** Modifie manuellement la date de retour pour tous les livres sélectionnés. */
     function setSelectedLoansDueDate(loans: BookLoan[], iso: string) {
         if (!iso) return;
@@ -4538,6 +4581,19 @@ export const GmailInbox: React.FC<GmailInboxProps> = ({
                                                     <CheckCircle2 className="h-3 w-3" />
                                                     <span>Valider dans Culture</span>
                                                 </button>
+                                                {detail.loans.some(
+                                                    (loan, idx) =>
+                                                        selectedLoans[loanKeys[idx]] &&
+                                                        validatedLoans[loanCoverKey(loan.title, loan.author)]
+                                                ) && (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => unvalidateSelectedLoansFromCulture(detail.loans ?? [])}
+                                                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-[10px] font-bold hover:bg-rose-100 transition-all"
+                                                    >
+                                                        <span>Retirer de Culture</span>
+                                                    </button>
+                                                )}
                                                 <form
                                                     onSubmit={(event) => {
                                                         event.preventDefault();
@@ -4589,6 +4645,7 @@ export const GmailInbox: React.FC<GmailInboxProps> = ({
                                                         onExtend={() => extendLoan(extensionKey, effectiveDueDate)}
                                                         validated={Boolean(validatedLoans[key])}
                                                         onValidate={(info) => validateLoanToCulture(key, info)}
+                                                        onUnvalidate={(t) => unvalidateLoanFromCulture(key, t)}
                                                         onResolvedInfo={(info) => {
                                                             loanResolvedRef.current[extensionKey] = info;
                                                         }}

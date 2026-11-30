@@ -314,6 +314,34 @@ export function addBooksToCulture(items: CultureBookInput[]): number {
     }
 }
 
+/** Retire un ou plusieurs livres du module Culture (`assistantPerso.culture.v1`). */
+export function removeBooksFromCulture(titles: string[]): number {
+    if (typeof window === "undefined" || titles.length === 0) return 0;
+    try {
+        const raw = window.localStorage.getItem(CULTURE_STORAGE_KEY);
+        if (!raw) return 0;
+        const parsed = JSON.parse(raw) as {
+            books?: BookItem[];
+            movies?: MovieItem[];
+            expos?: ExpoItem[];
+        };
+        if (!Array.isArray(parsed.books)) return 0;
+
+        const targets = new Set(titles.map((t) => normalize(t)).filter(Boolean));
+        const before = parsed.books.length;
+        const remaining = parsed.books.filter((b) => !targets.has(normalize(b.title)));
+        const removed = before - remaining.length;
+
+        window.localStorage.setItem(
+            CULTURE_STORAGE_KEY,
+            JSON.stringify({ ...parsed, books: remaining })
+        );
+        return removed;
+    } catch {
+        return 0;
+    }
+}
+
 /* ----------------------------- Affichage des images ----------------------------- */
 
 /**
