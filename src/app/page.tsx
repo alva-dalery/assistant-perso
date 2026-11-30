@@ -65,6 +65,10 @@ import type {
 export default function Home() {
   const [currentModule, setCurrentModule] = useState<ModuleType>("dashboard");
   const [moduleHistory, setModuleHistory] = useState<ModuleType[]>(["dashboard"]);
+  const currentModuleRef = useRef<ModuleType>(currentModule);
+  currentModuleRef.current = currentModule;
+  const moduleHistoryRef = useRef<ModuleType[]>(moduleHistory);
+  moduleHistoryRef.current = moduleHistory;
   const mainScrollRef = useRef<HTMLElement | null>(null);
   const [appState, setAppState] = useState<AppState>(() => getSsrInitialAppState());
   const [isHydrated, setIsHydrated] = useState(false);
@@ -89,8 +93,8 @@ export default function Home() {
           user: { ...prev.user, focusMode: false },
         }));
       }
-      setCurrentModule((prev) => {
-        if (prev === mod) return prev;
+      if (currentModuleRef.current !== mod) {
+        setCurrentModule(mod);
         setModuleHistory((hist) =>
           hist[hist.length - 1] === mod ? hist : [...hist, mod].slice(-20)
         );
@@ -99,8 +103,7 @@ export default function Home() {
             mod === "dashboard" ? window.location.pathname : `?module=${encodeURIComponent(mod)}`;
           window.history.pushState({ module: mod }, "", url);
         }
-        return mod;
-      });
+      }
       if (typeof window !== "undefined") {
         mainScrollRef.current?.scrollTo({ top: 0, behavior: "smooth" });
         window.scrollTo({ top: 0, behavior: "smooth" });
@@ -117,21 +120,20 @@ export default function Home() {
       }));
       return;
     }
-    setModuleHistory((hist) => {
-      const nextHist = hist.length > 1 ? hist.slice(0, -1) : ["dashboard" as ModuleType];
-      const target = nextHist[nextHist.length - 1] ?? "dashboard";
-      setCurrentModule(target);
-      if (typeof window !== "undefined") {
-        const url =
-          target === "dashboard"
-            ? window.location.pathname
-            : `?module=${encodeURIComponent(target)}`;
-        window.history.replaceState({ module: target }, "", url);
-        mainScrollRef.current?.scrollTo({ top: 0, behavior: "smooth" });
-        window.scrollTo({ top: 0, behavior: "smooth" });
-      }
-      return nextHist;
-    });
+    const hist = moduleHistoryRef.current;
+    const nextHist = hist.length > 1 ? hist.slice(0, -1) : (["dashboard"] as ModuleType[]);
+    const target = nextHist[nextHist.length - 1] ?? "dashboard";
+    setModuleHistory(nextHist);
+    setCurrentModule(target);
+    if (typeof window !== "undefined") {
+      const url =
+        target === "dashboard"
+          ? window.location.pathname
+          : `?module=${encodeURIComponent(target)}`;
+      window.history.replaceState({ module: target }, "", url);
+      mainScrollRef.current?.scrollTo({ top: 0, behavior: "smooth" });
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
   }, []);
 
   useEffect(() => {
