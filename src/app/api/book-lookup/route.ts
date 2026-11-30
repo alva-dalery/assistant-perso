@@ -525,21 +525,39 @@ async function bnfLookup(
     const response = await fetch(url, { signal: AbortSignal.timeout(5_000) });
     if (!response.ok) return EMPTY_LOOKUP;
 
+    const parseRecords = (sourceXml: string, allowCombinedMatch: boolean) =>
+        sourceXml
+            .split("<srw:record>")
+            .slice(1)
+            .map((rec) => {
+                const rawDcTitle = rec.match(/<dc:title>([^<]+)<\/dc:title>/)?.[1] ?? "";
+                const titlePart = rawDcTitle.split(/\s+\/\s+/)[0]?.trim() ?? "";
+                const rawCreator = rec.match(/<dc:creator>([^<]+)<\/dc:creator>/)?.[1] ?? "";
+                const cleanedCreator = rawCreator
+                    .replace(/\s*\([^)]*\).*$/, "")
+                    .trim();
+                const authors = cleanedCreator ? [normalizeAuthor(cleanedCreator)].filter(Boolean) : [];
+                const isbns = Array.from(new Set([...rec.matchAll(/97[89]\d{10}/g)].map((m) => m[0])));
+                return { titlePart, authors, isbns };
+            })
+            .filter(({ titlePart, authors }) =>
+                allowCombinedMatch
+                    ? credible(originalTitle, `${titlePart} ${authors.join(" ")}`, true)
+                    : credible(originalTitle, titlePart)
+            );
+
     const xml = await response.text();
-    const records = xml.split("<srw:record>").slice(1);
-    const parsed = records
-        .map((rec) => {
-            const rawDcTitle = rec.match(/<dc:title>([^<]+)<\/dc:title>/)?.[1] ?? "";
-            const titlePart = rawDcTitle.split(/\s+\/\s+/)[0]?.trim() ?? "";
-            const rawCreator = rec.match(/<dc:creator>([^<]+)<\/dc:creator>/)?.[1] ?? "";
-            const cleanedCreator = rawCreator
-                .replace(/\s*\([^)]*\).*$/, "")
-                .trim();
-            const authors = cleanedCreator ? [normalizeAuthor(cleanedCreator)].filter(Boolean) : [];
-            const isbns = Array.from(new Set([...rec.matchAll(/97[89]\d{10}/g)].map((m) => m[0])));
-            return { titlePart, authors, isbns };
-        })
-        .filter(({ titlePart }) => credible(originalTitle, titlePart));
+    let parsed = parseRecords(xml, false);
+
+    // Si aucun auteur séparé n'était fourni (saisie libre « auteur + titre »), tenter bib.anywhere
+    if (parsed.length === 0 && !rawAuthorNorm) {
+        const anyCql = `bib.anywhere all "${cleanWords}"`;
+        const anyUrl = `https://catalogue.bnf.fr/api/SRU?version=1.2&operation=searchRetrieve&recordSchema=dublincore&query=${encodeURIComponent(anyCql)}&maximumRecords=5`;
+        const anyRes = await fetch(anyUrl, { signal: AbortSignal.timeout(5_000) });
+        if (anyRes.ok) {
+            parsed = parseRecords(await anyRes.text(), true);
+        }
+    }
 
     parsed.sort(
         (a, b) =>
