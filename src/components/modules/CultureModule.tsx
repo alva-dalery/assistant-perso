@@ -345,7 +345,7 @@ export const CultureModule: React.FC = () => {
                         <span>Culture</span>
                     </h3>
                     <p className="text-xs text-slate-500 mt-1">
-                        Expositions près de chez vous, livres et films — rangés par couvertures.
+                        Expositions près de chez toi, livres et films — rangés par couvertures.
                     </p>
                 </div>
 

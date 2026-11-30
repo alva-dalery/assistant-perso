@@ -1,0 +1,559 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dossier Litige — Arnaque au Faux Banquier</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root {
+      --background: #f8fafc;
+      --content: #f1f5f9;
+      --card: #ffffff;
+      --card-border: #e2e8f0;
+      --border: #cbd5e1;
+      --foreground: #0f172a;
+      --muted-foreground: #475569;
+      --primary: #2563eb;
+      --primary-foreground: #ffffff;
+      --success: #16a34a;
+      --warning: #d97706;
+      --error: #dc2626;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --background: #0b1120;
+        --content: #1e293b;
+        --card: #0f172a;
+        --card-border: #1e293b;
+        --border: #334155;
+        --foreground: #f8fafc;
+        --muted-foreground: #94a3b8;
+        --primary: #3b82f6;
+        --primary-foreground: #ffffff;
+        --success: #22c55e;
+        --warning: #f59e0b;
+        --error: #ef4444;
+      }
+    }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      font-size: 14px;
+      line-height: 1.5;
+    }
+    .tab-active {
+      border-bottom: 2px solid var(--primary);
+      color: var(--foreground);
+      font-weight: 600;
+    }
+    .tab-inactive {
+      border-bottom: 2px solid transparent;
+      color: var(--muted-foreground);
+    }
+    .tab-inactive:hover {
+      color: var(--foreground);
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased min-h-screen p-4 md:p-6">
+  <div class="max-w-5xl mx-auto space-y-6">
+
+    <!-- Header -->
+    <header class="bg-[var(--card)] border border-[var(--card-border)] rounded-xl p-5 flex flex-col md:flex-row md:items-center md:justify-between gap-4 shadow-sm">
+      <div class="space-y-1">
+        <div class="flex items-center gap-2.5 flex-wrap">
+          <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-[var(--warning)]/15 text-[var(--warning)] border border-[var(--warning)]/30">
+            En attente des documents (réception prévue demain)
+          </span>
+          <span class="text-xs text-[var(--muted-foreground)]">Dossier créé le 26/11/2026</span>
+        </div>
+        <h1 class="text-xl font-semibold tracking-tight text-[var(--foreground)]">
+          Litige Bancaire — Arnaque au Faux Banquier
+        </h1>
+        <p class="text-xs text-[var(--muted-foreground)]">
+          Espace de suivi du dossier de votre mère : récapitulatif des faits, pièces à collecter et message prêt à envoyer.
+        </p>
+      </div>
+
+      <!-- Progress summary -->
+      <div class="bg-[var(--content)] border border-[var(--border)] rounded-lg p-3.5 min-w-[220px]">
+        <div class="flex items-center justify-between text-xs mb-1.5">
+          <span class="text-[var(--muted-foreground)] font-medium">Pièces reçues</span>
+          <span id="progress-text" class="font-semibold tabular-nums text-[var(--foreground)]">0 / 13</span>
+        </div>
+        <div class="w-full h-2 bg-[var(--border)] rounded-full overflow-hidden">
+          <div id="progress-bar" class="h-full bg-[var(--primary)] transition-all duration-300" style="width: 0%"></div>
+        </div>
+        <p id="progress-sub" class="text-xs text-[var(--muted-foreground)] mt-1.5">
+          Cochez les pièces au fur et à mesure de leur réception.
+        </p>
+      </div>
+    </header>
+
+    <!-- Navigation Tabs -->
+    <nav class="flex items-center gap-6 border-b border-[var(--border)] px-1 overflow-x-auto">
+      <button onclick="switchTab('faits')" id="tab-btn-faits" class="tab-active pb-2.5 text-sm whitespace-nowrap transition-colors">
+        1. Récapitulatif des faits
+      </button>
+      <button onclick="switchTab('documents')" id="tab-btn-documents" class="tab-inactive pb-2.5 text-sm whitespace-nowrap transition-colors">
+        2. Documents manquants <span id="badge-missing" class="ml-1 px-1.5 py-0.5 text-xs rounded-full bg-[var(--error)]/15 text-[var(--error)]">13</span>
+      </button>
+      <button onclick="switchTab('message')" id="tab-btn-message" class="tab-inactive pb-2.5 text-sm whitespace-nowrap transition-colors">
+        3. Message prêt pour Maman
+      </button>
+    </nav>
+
+    <!-- TAB 1: RÉCAPITULATIF DES FAITS -->
+    <section id="tab-faits" class="space-y-5">
+
+      <!-- Ce que l'on sait déjà -->
+      <div class="bg-[var(--card)] border border-[var(--card-border)] rounded-xl p-5 space-y-3 shadow-sm">
+        <div class="flex items-center justify-between">
+          <h2 class="text-base font-semibold text-[var(--foreground)]">Synthèse actuelle</h2>
+          <span class="text-xs px-2 py-0.5 rounded bg-[var(--primary)]/15 text-[var(--primary)] font-medium">Version initiale (sans pièces)</span>
+        </div>
+        <p class="text-sm text-[var(--foreground)]">
+          Votre mère a été victime d'une escroquerie téléphonique dite <strong>« au faux banquier »</strong> (probable usurpation d'identité bancaire / spoofing). Sous l'emprise et la manipulation de l'interlocuteur, elle a effectué un ou plusieurs virements bancaires. Un dépôt de plainte a été réalisé à la gendarmerie, mais de nombreuses informations précises n'ont pas pu être fournies lors de l'audition.
+        </p>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-2">
+          <div class="bg-[var(--content)] border border-[var(--border)] rounded-lg p-3">
+            <div class="text-xs text-[var(--muted-foreground)]">Date &amp; heure de l'appel</div>
+            <div class="text-sm font-medium text-[var(--warning)] mt-0.5">À renseigner</div>
+          </div>
+          <div class="bg-[var(--content)] border border-[var(--border)] rounded-lg p-3">
+            <div class="text-xs text-[var(--muted-foreground)]">Préjudice total estimé</div>
+            <div class="text-sm font-medium text-[var(--warning)] mt-0.5">À chiffrer (€)</div>
+          </div>
+          <div class="bg-[var(--content)] border border-[var(--border)] rounded-lg p-3">
+            <div class="text-xs text-[var(--muted-foreground)]">Banque concernée</div>
+            <div class="text-sm font-medium text-[var(--warning)] mt-0.5">À renseigner</div>
+          </div>
+          <div class="bg-[var(--content)] border border-[var(--border)] rounded-lg p-3">
+            <div class="text-xs text-[var(--muted-foreground)]">Dépôt de plainte</div>
+            <div class="text-sm font-medium text-[var(--success)] mt-0.5">Effectué (à compléter)</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Fiche détaillée à compléter -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+
+        <!-- Bloc 1: L'appel & manipulation -->
+        <div class="bg-[var(--card)] border border-[var(--card-border)] rounded-xl p-5 space-y-3 shadow-sm">
+          <h3 class="text-sm font-semibold text-[var(--foreground)] border-b border-[var(--border)] pb-2">
+            A. Prise de contact &amp; Mode opératoire
+          </h3>
+          <dl class="space-y-2.5 text-xs">
+            <div class="flex justify-between gap-2">
+              <dt class="text-[var(--muted-foreground)]">Numéro(s) affiché(s) :</dt>
+              <dd class="font-medium text-[var(--muted-foreground)] italic">[En attente relevé / capture]</dd>
+            </div>
+            <div class="flex justify-between gap-2">
+              <dt class="text-[var(--muted-foreground)]">Identité usurpée :</dt>
+              <dd class="font-medium text-[var(--muted-foreground)] italic">[Nom du faux conseiller / service]</dd>
+            </div>
+            <div class="flex justify-between gap-2">
+              <dt class="text-[var(--muted-foreground)]">Prétexte invoqué :</dt>
+              <dd class="font-medium text-[var(--muted-foreground)] italic">[Ex: fraude en cours, sécurisation…]</dd>
+            </div>
+            <div class="flex justify-between gap-2">
+              <dt class="text-[var(--muted-foreground)]">Données déjà connues de l'escroc :</dt>
+              <dd class="font-medium text-[var(--muted-foreground)] italic">[Nom, IBAN, solde, opérations…]</dd>
+            </div>
+            <div class="flex justify-between gap-2">
+              <dt class="text-[var(--muted-foreground)]">Prise en main à distance / lien :</dt>
+              <dd class="font-medium text-[var(--muted-foreground)] italic">[À vérifier : AnyDesk, TeamViewer, SMS…]</dd>
+            </div>
+          </dl>
+        </div>
+
+        <!-- Bloc 2: Opérations frauduleuses -->
+        <div class="bg-[var(--card)] border border-[var(--card-border)] rounded-xl p-5 space-y-3 shadow-sm">
+          <h3 class="text-sm font-semibold text-[var(--foreground)] border-b border-[var(--border)] pb-2">
+            B. Opérations bancaires contestées
+          </h3>
+          <dl class="space-y-2.5 text-xs">
+            <div class="flex justify-between gap-2">
+              <dt class="text-[var(--muted-foreground)]">Nombre de virements :</dt>
+              <dd class="font-medium text-[var(--muted-foreground)] italic">[En attente captures]</dd>
+            </div>
+            <div class="flex justify-between gap-2">
+              <dt class="text-[var(--muted-foreground)]">Dates &amp; heures exactes :</dt>
+              <dd class="font-medium text-[var(--muted-foreground)] italic">[À relever sur captures / relevés]</dd>
+            </div>
+            <div class="flex justify-between gap-2">
+              <dt class="text-[var(--muted-foreground)]">IBAN / Bénéficiaires destinataires :</dt>
+              <dd class="font-medium text-[var(--muted-foreground)] italic">[À relever]</dd>
+            </div>
+            <div class="flex justify-between gap-2">
+              <dt class="text-[var(--muted-foreground)]">Mode de validation :</dt>
+              <dd class="font-medium text-[var(--muted-foreground)] italic">[Appli mobile, code SMS, lecteur…]</dd>
+            </div>
+            <div class="flex justify-between gap-2">
+              <dt class="text-[var(--muted-foreground)]">Demande de rappel de fonds (Recall) :</dt>
+              <dd class="font-medium text-[var(--muted-foreground)] italic">[À vérifier avec la banque]</dd>
+            </div>
+          </dl>
+        </div>
+
+        <!-- Bloc 3: Procédure Gendarmerie -->
+        <div class="bg-[var(--card)] border border-[var(--card-border)] rounded-xl p-5 space-y-3 shadow-sm">
+          <h3 class="text-sm font-semibold text-[var(--foreground)] border-b border-[var(--border)] pb-2">
+            C. Plainte à la Gendarmerie
+          </h3>
+          <dl class="space-y-2.5 text-xs">
+            <div class="flex justify-between gap-2">
+              <dt class="text-[var(--muted-foreground)]">Brigade &amp; numéro de PV :</dt>
+              <dd class="font-medium text-[var(--muted-foreground)] italic">[À lire sur le récépissé]</dd>
+            </div>
+            <div class="flex justify-between gap-2">
+              <dt class="text-[var(--muted-foreground)]">Date du dépôt de plainte :</dt>
+              <dd class="font-medium text-[var(--muted-foreground)] italic">[À renseigner]</dd>
+            </div>
+            <div class="flex justify-between gap-2">
+              <dt class="text-[var(--muted-foreground)]">Éléments manquants au PV :</dt>
+              <dd class="font-medium text-[var(--warning)]">IBAN destinataires, heures exactes, numéros</dd>
+            </div>
+            <div class="flex justify-between gap-2">
+              <dt class="text-[var(--muted-foreground)]">Action prévue :</dt>
+              <dd class="font-medium text-[var(--foreground)]">Complément de plainte une fois les pièces réunies</dd>
+            </div>
+          </dl>
+        </div>
+
+        <!-- Bloc 4: Chronologie à bâtir -->
+        <div class="bg-[var(--card)] border border-[var(--card-border)] rounded-xl p-5 space-y-3 shadow-sm">
+          <h3 class="text-sm font-semibold text-[var(--foreground)] border-b border-[var(--border)] pb-2">
+            D. Chronologie (squelette en attente)
+          </h3>
+          <ol class="relative border-l border-[var(--border)] ml-2 space-y-3 text-xs pl-4">
+            <li>
+              <span class="absolute -left-1.5 w-3 h-3 rounded-full bg-[var(--warning)] border border-[var(--card)]"></span>
+              <div class="font-semibold text-[var(--foreground)]">1. Appel du faux banquier</div>
+              <div class="text-[var(--muted-foreground)]">Date, heure, durée et numéro affiché à compléter.</div>
+            </li>
+            <li>
+              <span class="absolute -left-1.5 w-3 h-3 rounded-full bg-[var(--warning)] border border-[var(--card)]"></span>
+              <div class="font-semibold text-[var(--foreground)]">2. Ajout bénéficiaire(s) &amp; Virements</div>
+              <div class="text-[var(--muted-foreground)]">Horodatage exact et montants à extraire.</div>
+            </li>
+            <li>
+              <span class="absolute -left-1.5 w-3 h-3 rounded-full bg-[var(--warning)] border border-[var(--card)]"></span>
+              <div class="font-semibold text-[var(--foreground)]">3. Découverte &amp; Alerte banque</div>
+              <div class="text-[var(--muted-foreground)]">Date/heure du premier signalement à la vraie banque.</div>
+            </li>
+            <li>
+              <span class="absolute -left-1.5 w-3 h-3 rounded-full bg-[var(--success)] border border-[var(--card)]"></span>
+              <div class="font-semibold text-[var(--foreground)]">4. Dépôt de plainte (Gendarmerie)</div>
+              <div class="text-[var(--muted-foreground)]">Effectué — scan attendu demain pour analyse.</div>
+            </li>
+          </ol>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- TAB 2: DOCUMENTS MANQUANTS -->
+    <section id="tab-documents" class="hidden space-y-4">
+
+      <!-- Filter bar -->
+      <div class="flex flex-wrap items-center justify-between gap-3 bg-[var(--card)] border border-[var(--card-border)] rounded-xl p-3.5 shadow-sm">
+        <div class="flex items-center gap-2 flex-wrap">
+          <span class="text-xs font-medium text-[var(--muted-foreground)] mr-1">Filtrer :</span>
+          <button onclick="filterDocs('all')" id="filter-all" class="px-2.5 py-1 rounded-md text-xs font-medium bg-[var(--primary)] text-[var(--primary-foreground)]">Tous (13)</button>
+          <button onclick="filterDocs('indispensable')" id="filter-indispensable" class="px-2.5 py-1 rounded-md text-xs font-medium bg-[var(--content)] text-[var(--foreground)] border border-[var(--border)]">Indispensables</button>
+          <button onclick="filterDocs('important')" id="filter-important" class="px-2.5 py-1 rounded-md text-xs font-medium bg-[var(--content)] text-[var(--foreground)] border border-[var(--border)]">Importants</button>
+          <button onclick="filterDocs('missing')" id="filter-missing" class="px-2.5 py-1 rounded-md text-xs font-medium bg-[var(--content)] text-[var(--foreground)] border border-[var(--border)]">Non reçus uniquement</button>
+        </div>
+        <button onclick="resetChecklist()" class="text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)] underline">
+          Réinitialiser les cases
+        </button>
+      </div>
+
+      <!-- Checklist Container -->
+      <div id="docs-container" class="space-y-4"></div>
+
+    </section>
+
+    <!-- TAB 3: MESSAGE PRÊT POUR MAMAN -->
+    <section id="tab-message" class="hidden space-y-4">
+      <div class="bg-[var(--card)] border border-[var(--card-border)] rounded-xl p-5 space-y-4 shadow-sm">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[var(--border)] pb-3">
+          <div>
+            <h2 class="text-base font-semibold text-[var(--foreground)]">Message à envoyer à votre mère</h2>
+            <p class="text-xs text-[var(--muted-foreground)]">
+              Rédigé en termes simples et rassurants pour qu'elle retrouve facilement chaque document sur son téléphone ou son espace client.
+            </p>
+          </div>
+          <button onclick="copyMomMessage()" id="copy-btn" class="px-4 py-2 rounded-lg text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 transition-opacity shrink-0">
+            Copier le message
+          </button>
+        </div>
+
+        <pre id="mom-message" class="whitespace-pre-wrap font-sans text-sm bg-[var(--content)] border border-[var(--border)] rounded-lg p-4 text-[var(--foreground)] leading-relaxed">Coucou Maman,
+
+Pour que je puisse bien reprendre tout ton dossier, compléter la plainte à la gendarmerie et préparer les démarches auprès de la banque, voici la liste de tout ce dont j'ai besoin que tu m'envoies demain (en scan, en PDF ou en capture d'écran) :
+
+1. LA PLAINTE À LA GENDARMERIE
+• Toutes les pages du procès-verbal et du récépissé de dépôt de plainte (même s'il manque des infos, c'est normal, on va le compléter).
+
+2. SUR TON APPLICATION BANCAIRE
+• Les captures d'écran de chaque virement que tu as fait pendant l'appel (en cliquant sur chaque virement pour qu'on voie le montant, la date/heure exacte, le nom du bénéficiaire et son IBAN).
+• Les captures d'écran des confirmations d'ajout de nouveaux bénéficiaires (si tu as reçu un SMS, un mail ou une notification).
+• Tes relevés de compte en PDF du mois dernier et de ce mois-ci (dans la rubrique "Documents / Relevés" de ton espace client).
+• Ton RIB (pour les courriers de réclamation).
+• Si tu as eu des messages ou notifications dans ton appli bancaire au moment des faits (codes de validation, alertes), fais-en une capture d'écran.
+
+3. SUR TON TÉLÉPHONE (TRÈS IMPORTANT POUR PROUVER L'APPEL)
+• Une capture d'écran de ton journal d'appels montrant les appels du faux banquier : il faut qu'on voie le numéro affiché, le jour, l'heure et la durée de l'appel.
+• Le relevé détaillé de tes appels (facture détaillée) : tu peux le télécharger en PDF sur l'espace client de ton opérateur téléphonique (Orange, SFR, Bouygues, Free...).
+• Les captures d'écran de TOUS les SMS, messages WhatsApp ou e-mails que tu as reçus de cette personne (même s'il y a un lien dedans, ne clique pas dessus, prends juste une photo/capture).
+• Vérifie sur ton téléphone ou ton ordinateur s'il ne t'a pas fait installer une application (comme AnyDesk ou TeamViewer). Si oui, dis-le-moi et ne l'ouvre pas.
+
+4. TES ÉCHANGES AVEC LA VRAIE BANQUE & TES SOUVENIRS
+• Les e-mails ou messages de ta vraie banque depuis l'arnaque (opposition, demande de rappel des fonds, réponse d'un conseiller...).
+• Si tu peux, écris-moi en quelques lignes ce dont tu te souviens : ce qu'il t'a dit pour te faire peur ou te mettre en confiance, quel nom il a donné, et quelles informations il connaissait déjà sur toi au téléphone.
+
+Ne t'inquiète pas si tu ne trouves pas tout du premier coup, envoie-moi déjà ce que tu as et on regardera ensemble ce qui manque. Gros bisous !</pre>
+      </div>
+    </section>
+
+  </div>
+
+  <script>
+    const DOCS_DATA = [
+      {
+        category: "1. Preuves bancaires & opérations frauduleuses",
+        items: [
+          {
+            id: "virements",
+            title: "Captures d'écran détaillées des virements effectués",
+            priority: "indispensable",
+            detail: "Cliquer sur chaque virement dans l'app bancaire pour afficher : montant, date/heure, nom et IBAN du bénéficiaire, libellé."
+          },
+          {
+            id: "beneficiaires",
+            title: "Preuves d'ajout de nouveaux bénéficiaires",
+            priority: "indispensable",
+            detail: "SMS, e-mail ou notification de confirmation d'ajout d'IBAN (avec horodatage exact)."
+          },
+          {
+            id: "releves",
+            title: "Relevés de compte bancaire complets (PDF)",
+            priority: "indispensable",
+            detail: "Mois en cours + mois précédent pour vérifier toutes les écritures (virements, paiements carte, frais)."
+          },
+          {
+            id: "validations",
+            title: "Historique des notifications / codes 3D Secure / appli",
+            priority: "important",
+            detail: "Captures des demandes de validation forte reçues pendant l'appel + liste des appareils de confiance si visible."
+          },
+          {
+            id: "rib",
+            title: "RIB du compte débité",
+            priority: "important",
+            detail: "Utile pour les courriers de contestation (art. L.133-18 CMF), le médiateur et le complément de plainte."
+          }
+        ]
+      },
+      {
+        category: "2. Preuves téléphoniques & échanges avec l'escroc",
+        items: [
+          {
+            id: "journal_appels",
+            title: "Capture d'écran du journal d'appels",
+            priority: "indispensable",
+            detail: "Doit montrer le numéro affiché (spoofé ou non), la date, l'heure de début et la durée exacte de chaque appel."
+          },
+          {
+            id: "releve_operateur",
+            title: "Relevé détaillé des communications (opérateur téléphonique)",
+            priority: "indispensable",
+            detail: "Facture détaillée PDF depuis l'espace client (Orange, SFR, Bouygues, Free...) : preuve officielle des appels et SMS."
+          },
+          {
+            id: "sms_mails",
+            title: "Captures d'écran de tous les SMS, WhatsApp ou e-mails reçus",
+            priority: "indispensable",
+            detail: "Tout message envoyé par le faux banquier (liens de phishing, faux numéros de dossier, fausses alertes)."
+          },
+          {
+            id: "acces_distant",
+            title: "Vérification d'application de prise en main à distance",
+            priority: "important",
+            detail: "Vérifier si AnyDesk, TeamViewer, RustDesk, etc. a été installé sur téléphone ou PC ; capture de l'historique si présent."
+          }
+        ]
+      },
+      {
+        category: "3. Procédure judiciaire, vraie banque & récit",
+        items: [
+          {
+            id: "plainte",
+            title: "Dépôt de plainte complet à la Gendarmerie (PV + récépissé)",
+            priority: "indispensable",
+            detail: "Toutes les pages, avec numéro de PV, brigade, date et récit tel qu'enregistré par le gendarme."
+          },
+          {
+            id: "perceval",
+            title: "Récépissé Perceval / THESEE (si effectué)",
+            priority: "important",
+            detail: "Uniquement si un signalement en ligne a été fait en plus ou en amont de la gendarmerie."
+          },
+          {
+            id: "echanges_banque",
+            title: "Échanges écrits avec la vraie banque",
+            priority: "indispensable",
+            detail: "Messages sécurisés, e-mails, preuve d'opposition, confirmation de demande de retour de fonds (recall SEPA)."
+          },
+          {
+            id: "recit",
+            title: "Notes écrites sur le déroulé de l'appel",
+            priority: "important",
+            detail: "Prétexte utilisé, nom donné, ton employé, infos que l'escroc connaissait déjà (essentiel pour démontrer la ruse sans négligence grave)."
+          }
+        ]
+      }
+    ];
+
+    const STORAGE_KEY = "litige_maman_docs_v1";
+    let checkedDocs = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
+    let currentFilter = "all";
+
+    function switchTab(tab) {
+      ["faits", "documents", "message"].forEach(t => {
+        document.getElementById("tab-" + t).classList.toggle("hidden", t !== tab);
+        const btn = document.getElementById("tab-btn-" + t);
+        btn.className = (t === tab ? "tab-active" : "tab-inactive") + " pb-2.5 text-sm whitespace-nowrap transition-colors";
+      });
+    }
+
+    function filterDocs(filter) {
+      currentFilter = filter;
+      ["all", "indispensable", "important", "missing"].forEach(f => {
+        const btn = document.getElementById("filter-" + f);
+        if (f === filter) {
+          btn.className = "px-2.5 py-1 rounded-md text-xs font-medium bg-[var(--primary)] text-[var(--primary-foreground)]";
+        } else {
+          btn.className = "px-2.5 py-1 rounded-md text-xs font-medium bg-[var(--content)] text-[var(--foreground)] border border-[var(--border)]";
+        }
+      });
+      renderDocs();
+    }
+
+    function toggleDoc(id) {
+      checkedDocs[id] = !checkedDocs[id];
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(checkedDocs));
+      renderDocs();
+      updateProgress();
+    }
+
+    function resetChecklist() {
+      checkedDocs = {};
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(checkedDocs));
+      renderDocs();
+      updateProgress();
+    }
+
+    function updateProgress() {
+      const total = DOCS_DATA.reduce((acc, g) => acc + g.items.length, 0);
+      const done = DOCS_DATA.reduce((acc, g) => acc + g.items.filter(i => checkedDocs[i.id]).length, 0);
+      const missing = total - done;
+      const pct = total ? Math.round((done / total) * 100) : 0;
+
+      document.getElementById("progress-text").textContent = `${done} / ${total}`;
+      document.getElementById("progress-bar").style.width = `${pct}%`;
+      document.getElementById("badge-missing").textContent = missing;
+      document.getElementById("progress-sub").textContent =
+        missing === 0
+          ? "Toutes les pièces sont réunies !"
+          : `${missing} document${missing > 1 ? "s" : ""} encore manquant${missing > 1 ? "s" : ""}.`;
+    }
+
+    function renderDocs() {
+      const container = document.getElementById("docs-container");
+      container.innerHTML = "";
+
+      DOCS_DATA.forEach(group => {
+        const filteredItems = group.items.filter(item => {
+          if (currentFilter === "all") return true;
+          if (currentFilter === "missing") return !checkedDocs[item.id];
+          return item.priority === currentFilter;
+        });
+
+        if (filteredItems.length === 0) return;
+
+        const card = document.createElement("div");
+        card.className = "bg-[var(--card)] border border-[var(--card-border)] rounded-xl p-5 space-y-3 shadow-sm";
+
+        const title = document.createElement("h3");
+        title.className = "text-sm font-semibold text-[var(--foreground)] border-b border-[var(--border)] pb-2";
+        title.textContent = group.category;
+        card.appendChild(title);
+
+        const list = document.createElement("div");
+        list.className = "space-y-2.5";
+
+        filteredItems.forEach(item => {
+          const isChecked = !!checkedDocs[item.id];
+          const row = document.createElement("label");
+          row.className = `flex items-start gap-3 p-3 rounded-lg border cursor-pointer transition-colors ${
+            isChecked
+              ? "bg-[var(--content)]/60 border-[var(--success)]/40 opacity-75"
+              : "bg-[var(--content)] border-[var(--border)] hover:border-[var(--primary)]/50"
+          }`;
+
+          const badgeClass = item.priority === "indispensable"
+            ? "bg-[var(--error)]/15 text-[var(--error)] border-[var(--error)]/30"
+            : "bg-[var(--warning)]/15 text-[var(--warning)] border-[var(--warning)]/30";
+
+          const badgeLabel = item.priority === "indispensable" ? "Indispensable" : "Important";
+
+          row.innerHTML = `
+            <input type="checkbox" ${isChecked ? "checked" : ""} class="mt-0.5 h-4 w-4 rounded accent-[var(--primary)] shrink-0" />
+            <div class="flex-1 min-w-0 space-y-1">
+              <div class="flex items-center justify-between gap-2 flex-wrap">
+                <span class="text-sm font-medium ${isChecked ? "line-through text-[var(--muted-foreground)]" : "text-[var(--foreground)]"}">
+                  ${item.title}
+                </span>
+                <span class="text-xs px-2 py-0.5 rounded-full border font-medium ${badgeClass}">
+                  ${isChecked ? "Reçu ✓" : badgeLabel}
+                </span>
+              </div>
+              <p class="text-xs text-[var(--muted-foreground)]">${item.detail}</p>
+            </div>
+          `;
+
+          row.querySelector("input").addEventListener("change", () => toggleDoc(item.id));
+          list.appendChild(row);
+        });
+
+        card.appendChild(list);
+        container.appendChild(card);
+      });
+
+      if (!container.hasChildNodes()) {
+        container.innerHTML = `
+          <div class="bg-[var(--card)] border border-[var(--card-border)] rounded-xl p-6 text-center text-sm text-[var(--muted-foreground)]">
+            Aucun document dans cette catégorie pour le moment.
+          </div>
+        `;
+      }
+    }
+
+    function copyMomMessage() {
+      const text = document.getElementById("mom-message").textContent;
+      navigator.clipboard.writeText(text).then(() => {
+        const btn = document.getElementById("copy-btn");
+        const old = btn.textContent;
+        btn.textContent = "Message copié ✓";
+        setTimeout(() => { btn.textContent = old; }, 2000);
+      });
+    }
+
+    renderDocs();
+    updateProgress();
+  </script>
+</body>
+</html>

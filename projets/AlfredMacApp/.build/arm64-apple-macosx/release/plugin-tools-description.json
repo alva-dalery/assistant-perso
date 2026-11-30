@@ -1,0 +1,221 @@
+{
+  "builtTestProducts" : [
+
+  ],
+  "copyCommands" : {
+
+  },
+  "explicitTargetDependencyImportCheckingMode" : {
+    "none" : {
+
+    }
+  },
+  "generatedSourceTargetSet" : [
+
+  ],
+  "pluginDescriptions" : [
+
+  ],
+  "swiftCommands" : {
+    "C.AlfredMacApp-arm64-apple-macosx-release.module" : {
+      "executable" : "/Library/Developer/CommandLineTools/usr/bin/swiftc",
+      "fileList" : "/Users/alvadalery/Projets IA/Antigravity projects/Assistant perso/projets/AlfredMacApp/.build/arm64-apple-macosx/release/AlfredMacApp.build/sources",
+      "importPath" : "/Users/alvadalery/Projets IA/Antigravity projects/Assistant perso/projets/AlfredMacApp/.build/arm64-apple-macosx/release/Modules",
+      "inputs" : [
+        {
+          "kind" : "file",
+          "name" : "/Users/alvadalery/Projets IA/Antigravity projects/Assistant perso/projets/AlfredMacApp/Sources/AlfredMacApp/AlfredApp.swift"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/alvadalery/Projets IA/Antigravity projects/Assistant perso/projets/AlfredMacApp/.build/arm64-apple-macosx/release/swift-version--1AB21518FC5DEDBE.txt"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/alvadalery/Projets IA/Antigravity projects/Assistant perso/projets/AlfredMacApp/.build/arm64-apple-macosx/release/AlfredMacApp.build/sources"
+        }
+      ],
+      "isLibrary" : false,
+      "moduleName" : "AlfredMacApp",
+      "moduleOutputPath" : "/Users/alvadalery/Projets IA/Antigravity projects/Assistant perso/projets/AlfredMacApp/.build/arm64-apple-macosx/release/Modules/AlfredMacApp.swiftmodule",
+      "objects" : [
+        "/Users/alvadalery/Projets IA/Antigravity projects/Assistant perso/projets/AlfredMacApp/.build/arm64-apple-macosx/release/AlfredMacApp.build/AlfredApp.swift.o"
+      ],
+      "otherArguments" : [
+        "-target",
+        "arm64-apple-macosx14.0",
+        "-whole-module-optimization",
+        "-num-threads",
+        "12",
+        "-serialize-diagnostics",
+        "-O",
+        "-j12",
+        "-DSWIFT_PACKAGE",
+        "-DSWIFT_MODULE_RESOURCE_BUNDLE_UNAVAILABLE",
+        "-module-cache-path",
+        "/Users/alvadalery/Projets IA/Antigravity projects/Assistant perso/projets/AlfredMacApp/.build/arm64-apple-macosx/release/ModuleCache",
+        "-parseable-output",
+        "-Xfrontend",
+        "-entry-point-function-name",
+        "-Xfrontend",
+        "AlfredMacApp_main",
+        "-parse-as-library",
+        "-swift-version",
+        "6",
+        "-I",
+        "/Library/Developer/CommandLineTools/Library/Developer/Frameworks",
+        "-L",
+        "/Library/Developer/CommandLineTools/Library/Developer/Frameworks",
+        "-plugin-path",
+        "/Library/Developer/CommandLineTools/usr/lib/swift/host/plugins/testing",
+        "-sdk",
+        "/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk",
+        "-g",
+        "-Xcc",
+        "-isysroot",
+        "-Xcc",
+        "/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk",
+        "-Xcc",
+        "-fPIC",
+        "-Xcc",
+        "-g",
+        "-package-name",
+        "alfredmacapp"
+      ],
+      "outputFileMapPath" : "/Users/alvadalery/Projets IA/Antigravity projects/Assistant perso/projets/AlfredMacApp/.build/arm64-apple-macosx/release/AlfredMacApp.build/output-file-map.json",
+      "outputs" : [
+        {
+          "kind" : "file",
+          "name" : "/Users/alvadalery/Projets IA/Antigravity projects/Assistant perso/projets/AlfredMacApp/.build/arm64-apple-macosx/release/AlfredMacApp.build/AlfredApp.swift.o"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/alvadalery/Projets IA/Antigravity projects/Assistant perso/projets/AlfredMacApp/.build/arm64-apple-macosx/release/Modules/AlfredMacApp.swiftmodule"
+        }
+      ],
+      "prepareForIndexing" : false,
+      "sources" : [
+        "/Users/alvadalery/Projets IA/Antigravity projects/Assistant perso/projets/AlfredMacApp/Sources/AlfredMacApp/AlfredApp.swift"
+      ],
+      "tempsPath" : "/Users/alvadalery/Projets IA/Antigravity projects/Assistant perso/projets/AlfredMacApp/.build/arm64-apple-macosx/release/AlfredMacApp.build",
+      "wholeModuleOptimization" : true
+    }
+  },
+  "swiftFrontendCommands" : {
+
+  },
+  "swiftTargetScanArgs" : {
+    "AlfredMacApp" : [
+      "/Library/Developer/CommandLineTools/usr/bin/swiftc",
+      "-module-name",
+      "AlfredMacApp",
+      "-package-name",
+      "alfredmacapp",
+      "-c",
+      "/Users/alvadalery/Projets IA/Antigravity projects/Assistant perso/projets/AlfredMacApp/Sources/AlfredMacApp/AlfredApp.swift",
+      "-I",
+      "/Users/alvadalery/Projets IA/Antigravity projects/Assistant perso/projets/AlfredMacApp/.build/arm64-apple-macosx/release/Modules",
+      "-target",
+      "arm64-apple-macosx14.0",
+      "-whole-module-optimization",
+      "-num-threads",
+      "12",
+      "-serialize-diagnostics",
+      "-O",
+      "-j12",
+      "-DSWIFT_PACKAGE",
+      "-DSWIFT_MODULE_RESOURCE_BUNDLE_UNAVAILABLE",
+      "-module-cache-path",
+      "/Users/alvadalery/Projets IA/Antigravity projects/Assistant perso/projets/AlfredMacApp/.build/arm64-apple-macosx/release/ModuleCache",
+      "-parseable-output",
+      "-Xfrontend",
+      "-entry-point-function-name",
+      "-Xfrontend",
+      "AlfredMacApp_main",
+      "-parse-as-library",
+      "-swift-version",
+      "6",
+      "-I",
+      "/Library/Developer/CommandLineTools/Library/Developer/Frameworks",
+      "-L",
+      "/Library/Developer/CommandLineTools/Library/Developer/Frameworks",
+      "-plugin-path",
+      "/Library/Developer/CommandLineTools/usr/lib/swift/host/plugins/testing",
+      "-sdk",
+      "/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk",
+      "-g",
+      "-Xcc",
+      "-isysroot",
+      "-Xcc",
+      "/Library/Developer/CommandLineTools/SDKs/MacOSX.sdk",
+      "-Xcc",
+      "-fPIC",
+      "-Xcc",
+      "-g",
+      "-package-name",
+      "alfredmacapp",
+      "-driver-use-frontend-path",
+      "/Library/Developer/CommandLineTools/usr/bin/swiftc"
+    ]
+  },
+  "targetDependencyMap" : {
+    "AlfredMacApp" : [
+
+    ]
+  },
+  "testDiscoveryCommands" : {
+
+  },
+  "testEntryPointCommands" : {
+
+  },
+  "traitConfiguration" : {
+    "default" : {
+
+    }
+  },
+  "writeCommands" : {
+    "/Users/alvadalery/Projets IA/Antigravity projects/Assistant perso/projets/AlfredMacApp/.build/arm64-apple-macosx/release/AlfredMacApp.build/sources" : {
+      "alwaysOutOfDate" : false,
+      "inputs" : [
+        {
+          "kind" : "virtual",
+          "name" : "<sources-file-list>"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/alvadalery/Projets IA/Antigravity projects/Assistant perso/projets/AlfredMacApp/Sources/AlfredMacApp/AlfredApp.swift"
+        }
+      ],
+      "outputFilePath" : "/Users/alvadalery/Projets IA/Antigravity projects/Assistant perso/projets/AlfredMacApp/.build/arm64-apple-macosx/release/AlfredMacApp.build/sources"
+    },
+    "/Users/alvadalery/Projets IA/Antigravity projects/Assistant perso/projets/AlfredMacApp/.build/arm64-apple-macosx/release/AlfredMacApp.product/Objects.LinkFileList" : {
+      "alwaysOutOfDate" : false,
+      "inputs" : [
+        {
+          "kind" : "virtual",
+          "name" : "<link-file-list>"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Users/alvadalery/Projets IA/Antigravity projects/Assistant perso/projets/AlfredMacApp/.build/arm64-apple-macosx/release/AlfredMacApp.build/AlfredApp.swift.o"
+        }
+      ],
+      "outputFilePath" : "/Users/alvadalery/Projets IA/Antigravity projects/Assistant perso/projets/AlfredMacApp/.build/arm64-apple-macosx/release/AlfredMacApp.product/Objects.LinkFileList"
+    },
+    "/Users/alvadalery/Projets IA/Antigravity projects/Assistant perso/projets/AlfredMacApp/.build/arm64-apple-macosx/release/swift-version--1AB21518FC5DEDBE.txt" : {
+      "alwaysOutOfDate" : true,
+      "inputs" : [
+        {
+          "kind" : "virtual",
+          "name" : "<swift-get-version>"
+        },
+        {
+          "kind" : "file",
+          "name" : "/Library/Developer/CommandLineTools/usr/bin/swiftc"
+        }
+      ],
+      "outputFilePath" : "/Users/alvadalery/Projets IA/Antigravity projects/Assistant perso/projets/AlfredMacApp/.build/arm64-apple-macosx/release/swift-version--1AB21518FC5DEDBE.txt"
+    }
+  }
+}

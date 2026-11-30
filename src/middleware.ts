@@ -1,93 +1,94 @@
 import { NextRequest, NextResponse } from "next/server";
+import {
+  safeCompare,
+  SESSION_COOKIE_NAME,
+  verifySessionToken,
+} from "@/lib/sessionAuth";
 
 /**
- * Protection d'accès "moi uniquement" pour Assistant perso.
+ * Protection d'accès "moi uniquement" pour Alfred.
  *
- * Fonctionnement : HTTP Basic Auth (la fenêtre identifiant / mot de passe
- * du navigateur), vérifié côté serveur AVANT tout rendu de page.
- * Les identifiants sont lus dans les variables d'environnement :
- *   - SITE_USER     : votre identifiant
- *   - SITE_PASSWORD : un mot de passe long et aléatoire (ASCII de préférence)
+ * Prend en charge :
+ *   1. Session par cookie HttpOnly signé (30 jours) via `/login` (idéal iPhone PWA & Face ID)
+ *   2. HTTP Basic Auth (`Authorization: Basic ...`) pour les appels API/scripts
  *
- * En local (`npm run dev`), la protection est désactivée : localhost reste
- * accessible directement via `lancer.command` / `Assistant perso.app`.
+ * En local (`npm run dev`), la protection est désactivée.
  */
 
 const SITE_USER = process.env.SITE_USER ?? "";
 const SITE_PASSWORD = process.env.SITE_PASSWORD ?? "";
 
-/** Comparaison à durée constante (limite les attaques temporelles). */
-function safeCompare(a: string, b: string): boolean {
-    if (a.length !== b.length) return false;
-    let diff = 0;
-    for (let i = 0; i < a.length; i += 1) {
-        diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
-    }
-    return diff === 0;
+const PUBLIC_PATHS = ["/login", "/api/auth/login", "/manifest.json"];
+
+function isPublicPath(pathname: string): boolean {
+  return (
+    PUBLIC_PATHS.includes(pathname) ||
+    pathname.startsWith("/icons/")
+  );
 }
 
-function deny(message: string, status: 401 | 503): NextResponse {
-    const response = new NextResponse(message, {
-        status,
-        headers: {
-            "Cache-Control": "no-store, no-cache, must-revalidate",
-            "X-Robots-Tag": "noindex, nofollow, noarchive",
-        },
-    });
-    if (status === 401) {
-        response.headers.set("WWW-Authenticate", 'Basic realm="Assistant perso", charset="UTF-8"');
-    }
-    return response;
+function withSecurityHeaders(response: NextResponse): NextResponse {
+  response.headers.set("X-Robots-Tag", "noindex, nofollow, noarchive");
+  response.headers.set("Cache-Control", "private, no-store");
+  response.headers.set("X-Frame-Options", "SAMEORIGIN");
+  response.headers.set("Referrer-Policy", "no-referrer");
+  return response;
 }
 
-export function middleware(request: NextRequest): NextResponse {
-    // Développement local : accès libre sur localhost.
-    if (process.env.NODE_ENV !== "production") {
-        return NextResponse.next();
-    }
+export async function middleware(request: NextRequest): Promise<NextResponse> {
+  // Développement local : accès libre sur localhost.
+  if (process.env.NODE_ENV !== "production") {
+    return NextResponse.next();
+  }
 
-    // Échec "fermé" : si les variables ne sont pas configurées, on bloque tout.
-    if (!SITE_USER || !SITE_PASSWORD) {
-        return deny(
-            "Protection non configurée : renseignez SITE_USER et SITE_PASSWORD (voir DEPLOIEMENT.md).",
-            503
-        );
-    }
+  const { pathname } = request.nextUrl;
+  if (isPublicPath(pathname)) {
+    return NextResponse.next();
+  }
 
-    const authorization = request.headers.get("authorization") ?? "";
-    if (!authorization.startsWith("Basic ")) {
-        return deny("Accès réservé.", 401);
-    }
+  // Échec "fermé" : si les variables ne sont pas configurées, on bloque tout.
+  if (!SITE_USER || !SITE_PASSWORD) {
+    return new NextResponse(
+      "Protection non configurée : renseignez SITE_USER et SITE_PASSWORD (voir DEPLOIEMENT.md).",
+      { status: 503, headers: { "Cache-Control": "no-store" } }
+    );
+  }
 
-    let decoded = "";
+  // 1. Vérification du cookie de session (30 jours)
+  const sessionCookie = request.cookies.get(SESSION_COOKIE_NAME)?.value;
+  if (await verifySessionToken(sessionCookie, SITE_USER, SITE_PASSWORD)) {
+    return withSecurityHeaders(NextResponse.next());
+  }
+
+  // 2. Vérification HTTP Basic Auth (compatibilité scripts/curl)
+  const authorization = request.headers.get("authorization") ?? "";
+  if (authorization.startsWith("Basic ")) {
     try {
-        decoded = atob(authorization.slice(6).trim());
+      const decoded = atob(authorization.slice(6).trim());
+      const separator = decoded.indexOf(":");
+      if (separator !== -1) {
+        const user = decoded.slice(0, separator);
+        const password = decoded.slice(separator + 1);
+        if (safeCompare(user, SITE_USER) && safeCompare(password, SITE_PASSWORD)) {
+          return withSecurityHeaders(NextResponse.next());
+        }
+      }
     } catch {
-        return deny("Identifiants illisibles.", 401);
+      // ignore invalid base64
     }
+  }
 
-    const separator = decoded.indexOf(":");
-    if (separator === -1) {
-        return deny("Identifiants incomplets.", 401);
-    }
+  // Non authentifié : 401 pour les API, redirection /login pour les pages
+  if (pathname.startsWith("/api/")) {
+    return NextResponse.json(
+      { error: "Authentification requise." },
+      { status: 401, headers: { "Cache-Control": "no-store" } }
+    );
+  }
 
-    const user = decoded.slice(0, separator);
-    const password = decoded.slice(separator + 1);
-
-    if (!safeCompare(user, SITE_USER) || !safeCompare(password, SITE_PASSWORD)) {
-        return deny("Identifiants invalides.", 401);
-    }
-
-    const response = NextResponse.next();
-    // Empêche l'indexation par les moteurs de recherche et le cache partagé.
-    response.headers.set("X-Robots-Tag", "noindex, nofollow, noarchive");
-    response.headers.set("Cache-Control", "private, no-store");
-    response.headers.set("X-Frame-Options", "SAMEORIGIN");
-    response.headers.set("Referrer-Policy", "no-referrer");
-    return response;
+  return NextResponse.redirect(new URL("/login", request.url));
 }
 
 export const config = {
-    // Tout protéger sauf les assets internes de Next.
-    matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],
 };

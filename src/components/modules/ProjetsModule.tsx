@@ -12,12 +12,60 @@ import {
   Loader2,
   X,
   AlertCircle,
+  AppWindow,
+  Laptop,
+  ExternalLink,
+  FolderOpen,
 } from "lucide-react";
 import { aiPost } from "@/lib/aiClient";
 import type { PersonalProject, ProjectTask } from "@/types";
 
+const CATEGORY_META: Record<
+  PersonalProject["category"],
+  {
+    label: string;
+    badgeLabel: string;
+    icon: React.ComponentType<{ className?: string }>;
+    colorClass: string;
+  }
+> = {
+  diy: {
+    label: "Bricolage DIY",
+    badgeLabel: "Projet Bricolage DIY",
+    icon: Wrench,
+    colorClass: "bg-amber-100 text-amber-800",
+  },
+  voyage: {
+    label: "Voyage",
+    badgeLabel: "Organisation Voyage",
+    icon: Plane,
+    colorClass: "bg-teal-100 text-teal-800",
+  },
+  apps: {
+    label: "Création de petites apps",
+    badgeLabel: "Création de petites apps",
+    icon: AppWindow,
+    colorClass: "bg-indigo-100 text-indigo-800",
+  },
+  tech: {
+    label: "Informaticien Apple",
+    badgeLabel: "Informaticien Apple · MacBook Pro",
+    icon: Laptop,
+    colorClass: "bg-slate-200 text-slate-800",
+  },
+  autre: {
+    label: "Autre",
+    badgeLabel: "Projet Personnel",
+    icon: Compass,
+    colorClass: "bg-sky-100 text-sky-800",
+  },
+};
+
 interface ProjetsModuleProps {
   projects: PersonalProject[];
+  lockedCategory?: PersonalProject["category"];
+  sectionTitle?: string;
+  sectionSubtitle?: string;
   onCreateProject: (project: Omit<PersonalProject, "id">) => void;
   onUpdateProject: (id: string, patch: Partial<PersonalProject>) => void;
   onDeleteProject: (id: string) => void;
@@ -26,17 +74,25 @@ interface ProjetsModuleProps {
 
 export const ProjetsModule: React.FC<ProjetsModuleProps> = ({
   projects,
+  lockedCategory,
+  sectionTitle,
+  sectionSubtitle,
   onCreateProject,
   onUpdateProject,
   onDeleteProject,
   onToggleTask,
 }) => {
   const [selectedProjectId, setSelectedProjectId] = useState<string>(projects[0]?.id || "");
+  const [categoryFilter, setCategoryFilter] = useState<PersonalProject["category"] | "all">(
+    lockedCategory ?? "all"
+  );
 
   // Modal nouveau projet
   const [showNewModal, setShowNewModal] = useState(false);
   const [newTitle, setNewTitle] = useState("");
-  const [newCategory, setNewCategory] = useState<PersonalProject["category"]>("diy");
+  const [newCategory, setNewCategory] = useState<PersonalProject["category"]>(
+    lockedCategory ?? "diy"
+  );
   const [newSummary, setNewSummary] = useState("");
   const [newBudget, setNewBudget] = useState("500");
   const [generateWithAi, setGenerateWithAi] = useState(true);
@@ -51,8 +107,18 @@ export const ProjetsModule: React.FC<ProjetsModuleProps> = ({
   const [breakingTaskId, setBreakingTaskId] = useState<string | null>(null);
   const [breakError, setBreakError] = useState<string | null>(null);
 
+  const effectiveFilter = lockedCategory ?? categoryFilter;
+
+  const filteredProjects =
+    effectiveFilter === "all"
+      ? projects
+      : projects.filter((p) => p.category === effectiveFilter);
+
   const selectedProject =
-    projects.find((p) => p.id === selectedProjectId) || projects[0] || null;
+    filteredProjects.find((p) => p.id === selectedProjectId) ||
+    filteredProjects[0] ||
+    projects[0] ||
+    null;
 
   const completedTasksCount =
     selectedProject?.tasks.filter((t) => t.completed).length || 0;
@@ -194,10 +260,10 @@ export const ProjetsModule: React.FC<ProjetsModuleProps> = ({
         <div>
           <h3 className="text-xl font-bold text-slate-900 flex items-center gap-2">
             <FolderGit2 className="h-5 w-5 text-sky-600" />
-            <span>Gestion de Projets Personnels (Anti-Overwhelm TDAH)</span>
+            <span>{sectionTitle ?? "Gestion de Projets Personnels (Anti-Overwhelm TDAH)"}</span>
           </h3>
           <p className="text-xs text-slate-500 mt-1">
-            Bricolage DIY • Voyages • Découpage automatique en micro-jalons par DeepSeek
+            {sectionSubtitle ?? "Bricolage DIY • Voyages • Apps • Informaticien • Découpage en micro-jalons"}
           </p>
         </div>
 
@@ -213,12 +279,48 @@ export const ProjetsModule: React.FC<ProjetsModuleProps> = ({
         </button>
       </div>
 
+      {/* Category Filter Pills */}
+      {!lockedCategory && (
+        <div className="flex flex-wrap gap-2">
+        <button
+          type="button"
+          onClick={() => setCategoryFilter("all")}
+          className={`px-3 py-1.5 rounded-full text-xs font-semibold transition-colors ${
+            categoryFilter === "all"
+              ? "bg-slate-900 text-white"
+              : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-50"
+          }`}
+        >
+          Tous ({projects.length})
+        </button>
+        {(Object.keys(CATEGORY_META) as PersonalProject["category"][]).map((cat) => {
+          const count = projects.filter((p) => p.category === cat).length;
+          if (count === 0) return null;
+          const meta = CATEGORY_META[cat];
+          return (
+            <button
+              key={cat}
+              type="button"
+              onClick={() => setCategoryFilter(cat)}
+              className={`px-3 py-1.5 rounded-full text-xs font-semibold transition-colors ${
+                categoryFilter === cat
+                  ? "bg-slate-900 text-white"
+                  : "bg-white border border-slate-200 text-slate-600 hover:bg-slate-50"
+              }`}
+            >
+              {meta.label} ({count})
+            </button>
+          );
+        })}
+        </div>
+      )}
+
       {/* Project Selector Bar */}
       <div className="flex gap-3 overflow-x-auto pb-1">
-        {projects.map((proj) => {
+        {filteredProjects.map((proj) => {
           const isSelected = selectedProject?.id === proj.id;
-          const Icon =
-            proj.category === "diy" ? Wrench : proj.category === "voyage" ? Plane : Compass;
+          const meta = CATEGORY_META[proj.category] || CATEGORY_META.autre;
+          const Icon = meta.icon;
           return (
             <button
               key={proj.id}
@@ -230,20 +332,14 @@ export const ProjetsModule: React.FC<ProjetsModuleProps> = ({
               }`}
             >
               <div
-                className={`h-10 w-10 rounded-2xl flex items-center justify-center shrink-0 ${
-                  proj.category === "diy"
-                    ? "bg-amber-100 text-amber-800"
-                    : proj.category === "voyage"
-                      ? "bg-teal-100 text-teal-800"
-                      : "bg-sky-100 text-sky-800"
-                }`}
+                className={`h-10 w-10 rounded-2xl flex items-center justify-center shrink-0 ${meta.colorClass}`}
               >
                 <Icon className="h-5 w-5" />
               </div>
               <div>
                 <h4 className="text-xs font-bold text-slate-900">{proj.title}</h4>
                 <p className="text-[11px] text-slate-400 mt-0.5">
-                  {proj.tasks.filter((t) => t.completed).length}/{proj.tasks.length} étapes faites
+                  {meta.label} · {proj.tasks.filter((t) => t.completed).length}/{proj.tasks.length} étapes
                 </p>
               </div>
             </button>
@@ -256,14 +352,27 @@ export const ProjetsModule: React.FC<ProjetsModuleProps> = ({
         <div className="p-6 rounded-3xl bg-white border border-slate-200/70 shadow-sm space-y-6">
           <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 border-b border-slate-100 pb-5">
             <div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <span className="text-[10px] uppercase font-bold tracking-wider px-2.5 py-0.5 rounded-md bg-slate-100 text-sky-800">
-                  {selectedProject.category === "diy"
-                    ? "Projet Bricolage DIY"
-                    : selectedProject.category === "voyage"
-                      ? "Organisation Voyage"
-                      : "Projet Personnel"}
+                  {(CATEGORY_META[selectedProject.category] || CATEGORY_META.autre).badgeLabel}
                 </span>
+                {selectedProject.localFolder && (
+                  <span className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-md bg-slate-50 border border-slate-200 text-slate-600 font-mono">
+                    <FolderOpen className="h-3 w-3 text-slate-400" />
+                    {selectedProject.localFolder}
+                  </span>
+                )}
+                {selectedProject.appUrl && (
+                  <a
+                    href={selectedProject.appUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 text-[11px] font-semibold px-2.5 py-0.5 rounded-md bg-sky-600 text-white hover:bg-sky-700 transition-colors"
+                  >
+                    <ExternalLink className="h-3 w-3" />
+                    <span>Ouvrir l&apos;app / le document</span>
+                  </a>
+                )}
                 <button
                   type="button"
                   onClick={() => onDeleteProject(selectedProject.id)}
@@ -279,6 +388,18 @@ export const ProjetsModule: React.FC<ProjetsModuleProps> = ({
               <p className="text-xs text-slate-500 mt-1 max-w-xl leading-relaxed">
                 {selectedProject.summary}
               </p>
+              {selectedProject.tags && selectedProject.tags.length > 0 && (
+                <div className="flex flex-wrap gap-1.5 mt-2.5">
+                  {selectedProject.tags.map((tag) => (
+                    <span
+                      key={tag}
+                      className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600"
+                    >
+                      {tag}
+                    </span>
+                  ))}
+                </div>
+              )}
             </div>
 
             {/* Editable Budget & Progress */}
@@ -495,6 +616,8 @@ export const ProjetsModule: React.FC<ProjetsModuleProps> = ({
                   >
                     <option value="diy">Bricolage DIY</option>
                     <option value="voyage">Voyage</option>
+                    <option value="apps">Création de petites apps</option>
+                    <option value="tech">Informaticien Apple</option>
                     <option value="autre">Autre projet</option>
                   </select>
                 </div>

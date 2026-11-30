@@ -18,7 +18,9 @@ import type { AppState, PackingItem, ReminderItem, ShoppingItem } from "@/types"
 export const APP_STATE_KEY = "assistantPerso.state.v1";
 const CULTURE_KEY = "assistantPerso.culture.v1";
 const STYLE_KEY = "assistantPerso.replyStyle.v1";
-const LITIGES_SEEDED_KEY = "assistantPerso.litigesSeeded.v2";
+const LITIGES_SEEDED_KEY = "assistantPerso.litigesSeeded.v3";
+const LITIGES_ENRICHED_KEY = "assistantPerso.litigesEnriched.v4";
+const PROJETS_SEEDED_KEY = "assistantPerso.projetsSeeded.v4";
 
 export function todayDateString(): string {
   const now = new Date();
@@ -167,6 +169,55 @@ export function loadAppState(): AppState {
       window.localStorage.setItem(LITIGES_SEEDED_KEY, "1");
     }
 
+    if (!window.localStorage.getItem(LITIGES_ENRICHED_KEY)) {
+      const defaultsById = new Map(defaults.disputes.map((d) => [d.id, d]));
+      finalDisputes = finalDisputes.map((existing) => {
+        const def = defaultsById.get(existing.id);
+        if (!def) return existing;
+        return {
+          ...def,
+          status: existing.status || def.status,
+          gmailFolder: existing.gmailFolder ?? def.gmailFolder,
+          gmailKeywords: existing.gmailKeywords ?? def.gmailKeywords,
+          draftedLetter: existing.draftedLetter ?? def.draftedLetter,
+        };
+      });
+      window.localStorage.setItem(LITIGES_ENRICHED_KEY, "1");
+    } else {
+      const defaultsById = new Map(defaults.disputes.map((d) => [d.id, d]));
+      finalDisputes = finalDisputes.map((existing) => {
+        const def = defaultsById.get(existing.id);
+        if (!def || existing.gmailKeywords) return existing;
+        return { ...existing, gmailKeywords: def.gmailKeywords };
+      });
+    }
+
+    const existingProjects = Array.isArray(parsed.projects)
+      ? parsed.projects
+      : defaults.projects;
+
+    let finalProjects = existingProjects;
+    if (!window.localStorage.getItem(PROJETS_SEEDED_KEY)) {
+      const defaultsProjById = new Map(defaults.projects.map((p) => [p.id, p]));
+      // Enrichir proj-2 (Voyage Thaïlande) avec appUrl / localFolder / tags s'il existe déjà
+      finalProjects = existingProjects.map((p) => {
+        const def = defaultsProjById.get(p.id);
+        if (!def) return p;
+        return {
+          ...p,
+          localFolder: p.localFolder ?? def.localFolder,
+          appUrl: p.appUrl ?? def.appUrl,
+          tags: p.tags ?? def.tags,
+        };
+      });
+      const existingProjIds = new Set(finalProjects.map((p) => p.id));
+      const missingProjects = defaults.projects.filter((p) => !existingProjIds.has(p.id));
+      finalProjects = [...finalProjects, ...missingProjects].filter(
+        (p) => p.id !== "proj-macbook-pro" && p.id !== "proj-2"
+      );
+      window.localStorage.setItem(PROJETS_SEEDED_KEY, "1");
+    }
+
     return {
       version: 1,
       user: { ...defaults.user, ...(parsed.user ?? {}) },
@@ -185,7 +236,7 @@ export function loadAppState(): AppState {
       workouts: Array.isArray(parsed.workouts) && parsed.workouts.length > 0 ? parsed.workouts : defaults.workouts,
       workoutLogs: Array.isArray(parsed.workoutLogs) ? parsed.workoutLogs : [],
       disputes: finalDisputes,
-      projects: Array.isArray(parsed.projects) ? parsed.projects : defaults.projects,
+      projects: finalProjects,
       reminders: Array.isArray(parsed.reminders) ? parsed.reminders : defaults.reminders,
       tripDestination:
         typeof parsed.tripDestination === "string" && parsed.tripDestination.trim()
@@ -273,7 +324,7 @@ export function importBackupJson(raw: string): {
     if (!candidateState || !candidateState.user || typeof candidateState.user.name !== "string") {
       return {
         ok: false,
-        error: "Fichier JSON invalide : structure Assistant perso introuvable.",
+        error: "Fichier JSON invalide : structure Alfred introuvable.",
       };
     }
 

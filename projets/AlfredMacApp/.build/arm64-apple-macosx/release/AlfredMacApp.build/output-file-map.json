@@ -1,0 +1,13 @@
+{
+  "": {
+    "dependencies": "/Users/alvadalery/Projets IA/Antigravity projects/Assistant perso/projets/AlfredMacApp/.build/arm64-apple-macosx/release/AlfredMacApp.build/AlfredMacApp.d",
+    "object": "/Users/alvadalery/Projets IA/Antigravity projects/Assistant perso/projets/AlfredMacApp/.build/arm64-apple-macosx/release/AlfredMacApp.build/AlfredMacApp.o",
+    "swift-dependencies": "/Users/alvadalery/Projets IA/Antigravity projects/Assistant perso/projets/AlfredMacApp/.build/arm64-apple-macosx/release/AlfredMacApp.build/primary.swiftdeps"
+  },
+  "/Users/alvadalery/Projets IA/Antigravity projects/Assistant perso/projets/AlfredMacApp/Sources/AlfredMacApp/AlfredApp.swift": {
+    "object": "/Users/alvadalery/Projets IA/Antigravity projects/Assistant perso/projets/AlfredMacApp/.build/arm64-apple-macosx/release/AlfredMacApp.build/AlfredApp.swift.o",
+    "swiftmodule": "/Users/alvadalery/Projets IA/Antigravity projects/Assistant perso/projets/AlfredMacApp/.build/arm64-apple-macosx/release/AlfredMacApp.build/AlfredApp~partial.swiftmodule",
+    "swift-dependencies": "/Users/alvadalery/Projets IA/Antigravity projects/Assistant perso/projets/AlfredMacApp/.build/arm64-apple-macosx/release/AlfredMacApp.build/AlfredApp.swiftdeps",
+    "diagnostics": "/Users/alvadalery/Projets IA/Antigravity projects/Assistant perso/projets/AlfredMacApp/.build/arm64-apple-macosx/release/AlfredMacApp.build/AlfredApp.dia"
+  }
+}

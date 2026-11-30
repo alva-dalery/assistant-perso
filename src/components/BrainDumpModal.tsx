@@ -100,7 +100,7 @@ export const BrainDumpModal: React.FC<BrainDumpModalProps> = ({
           <div>
             <h3 className="text-lg font-bold text-slate-900">Vider sa tête (Brain Dump)</h3>
             <p className="text-xs text-slate-500">
-              Écrivez tout sans tri manuel : l'assistant crée directement l'action au bon endroit.
+              Écris tout sans tri manuel : l'assistant crée directement l'action au bon endroit.
             </p>
           </div>
         </div>

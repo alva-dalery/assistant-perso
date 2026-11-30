@@ -2,17 +2,17 @@
 
 clear
 echo "========================================================"
-echo "   🛑 Arrêt de Assistant perso                          "
+echo "   🛑 Arrêt d'Alfred                                   "
 echo "========================================================"
 
 PID=$(lsof -ti :3000)
 
 if [ -z "$PID" ]; then
-    echo "ℹ️  Aucun serveur Assistant perso n'est actif sur le port 3000."
+    echo "ℹ️  Aucun serveur Alfred n'est actif sur le port 3000."
 else
-    echo "Fermeture du processus Assistant perso (PID: $PID)..."
+    echo "Fermeture du processus Alfred (PID: $PID)..."
     kill -9 $PID 2>/dev/null
-    echo "✅ Assistant perso a été arrêté avec succès."
+    echo "✅ Alfred a été arrêté avec succès."
 fi
 
 echo ""

@@ -3,20 +3,38 @@ export type ModuleType =
   | "emails"
   | "dressing"
   | "sante"
+  | "tdah_tag"
   | "courses"
   | "sport"
   | "litiges"
   | "projets"
+  | "voyage"
+  | "informaticien"
+  | "apps"
   | "culture"
   | "historique"
   | "parametres";
 
 export type EnergyLevel = "low" | "medium" | "high";
+export type MoodState =
+  | "enthousiaste"
+  | "bien"
+  | "reconnaissant"
+  | "energique"
+  | "sensible"
+  | "disperse"
+  | "ennuye"
+  | "anxieux"
+  | "enerve"
+  | "bloque"
+  | "epuise"
+  | "coupable";
 
 export interface UserProfile {
   name: string;
   city?: string;
   energyToday: EnergyLevel;
+  moodToday?: MoodState;
   focusMode: boolean;
   morphology: string; // ex: "Trapèze / H"
   colorimetrySeason: string; // ex: "Automne Chaud"
@@ -71,14 +89,66 @@ export interface OutfitSuggestion {
   whyItWorks: string;
 }
 
+export type HealthSyncSource = "manual" | "withings" | "apple_health" | "mixed";
+
+export interface WithingsDayHistory {
+  date: string; // YYYY-MM-DD
+  steps?: number;
+  sleepScore?: number;
+  sleepHours?: number;
+  weightKg?: number;
+}
+
+export interface SleepStageSegment {
+  start: number; // epoch seconds
+  end: number; // epoch seconds
+  state: 0 | 1 | 2 | 3; // 0=Éveil, 1=Léger, 2=Profond, 3=REM
+}
+
+export interface WithingsWorkoutItem {
+  id: string;
+  categoryLabel: string;
+  date: string; // YYYY-MM-DD
+  startTime: string; // HH:MM
+  durationMin: number;
+  calories?: number;
+  distanceKm?: number;
+  hrAverage?: number;
+}
+
+export interface WithingsDetails {
+  fatRatioPct?: number;
+  muscleMassKg?: number;
+  hydrationKg?: number;
+  boneMassKg?: number;
+  calories?: number;
+  distanceKm?: number;
+  activeMinutes?: number;
+  deepSleepMin?: number;
+  remSleepMin?: number;
+  lightSleepMin?: number;
+  awakeSleepMin?: number;
+  sleepEfficiency?: number;
+  sleepTimeline?: SleepStageSegment[];
+  workouts?: WithingsWorkoutItem[];
+  spo2?: number;
+  systolicBp?: number;
+  diastolicBp?: number;
+  history7d?: WithingsDayHistory[];
+}
+
 export interface HealthData {
   sleepScore: number; // 0 - 100 (Withings)
   sleepHours: number;
   restingHr: number; // bpm (Withings / Apple Health)
   hrv: number; // ms
   steps: number;
+  weightKg?: number;
   mindfulnessMinutes: number;
   energyLevel: EnergyLevel;
+  lastSyncedAt?: string;
+  syncSource?: HealthSyncSource;
+  withingsDetails?: WithingsDetails;
   supplements: {
     id: string;
     name: string;
@@ -106,6 +176,7 @@ export interface PantryItem {
   status: "disponible" | "a_racheter" | "bientot_fini";
   yukaScore?: number; // 0 - 100
   yukaVerdict?: "Excellent" | "Bon" | "Médiocre" | "Mauvais";
+  imageUrl?: string;
 }
 
 export interface WorkoutSession {
@@ -117,6 +188,49 @@ export interface WorkoutSession {
   exercises: { name: string; durationOrReps: string; tip: string }[];
 }
 
+export interface DisputeHistoryItem {
+  date: string;
+  action: string;
+  detail?: string;
+  category?: string;
+}
+
+export interface DisputeKpi {
+  label: string;
+  value: string;
+  sub?: string;
+  tone?: "neutral" | "danger" | "success" | "warning";
+}
+
+export interface DisputeContact {
+  name: string;
+  role?: string;
+  email?: string;
+  phone?: string;
+}
+
+export interface DisputeBlocker {
+  title: string;
+  detail: string;
+  severity?: "haute" | "moyenne";
+}
+
+export interface DisputeFinancialItem {
+  label: string;
+  amount: string;
+  note?: string;
+  status?: "paye" | "du" | "info";
+}
+
+export interface DisputeDocument {
+  code?: string;
+  title: string;
+  category?: string;
+  fileUrl?: string;
+  status: "transmis" | "a_recuperer" | "archive";
+  note?: string;
+}
+
 export interface DisputeCase {
   id: string;
   title: string;
@@ -125,7 +239,17 @@ export interface DisputeCase {
   status: "en_cours" | "attente_reponse" | "resolu" | "action_requise";
   nextDeadline: string;
   actionRequired: string;
-  history: { date: string; action: string }[];
+  summary?: string;
+  localFolder?: string;
+  gmailFolder?: string;
+  gmailKeywords?: string[];
+  kpis?: DisputeKpi[];
+  contacts?: DisputeContact[];
+  blockers?: DisputeBlocker[];
+  actionsPlan?: string[];
+  financialItems?: DisputeFinancialItem[];
+  documents?: DisputeDocument[];
+  history: DisputeHistoryItem[];
   draftedLetter?: {
     subject: string;
     body: string;
@@ -144,8 +268,11 @@ export interface ProjectTask {
 export interface PersonalProject {
   id: string;
   title: string;
-  category: "diy" | "voyage" | "autre";
+  category: "diy" | "voyage" | "apps" | "tech" | "autre";
   summary: string;
+  localFolder?: string;
+  appUrl?: string;
+  tags?: string[];
   budgetEstEur: number;
   budgetSpentEur: number;
   currentStepIndex: number;

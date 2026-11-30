@@ -20,6 +20,10 @@ import {
   Bell,
   X,
   ArrowUpRight,
+  Plane,
+  Laptop,
+  AppWindow,
+  HeartHandshake,
 } from "lucide-react";
 import type { ModuleType, EnergyLevel, GlobalSearchResult } from "@/types";
 
@@ -127,6 +131,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
       badge: null,
     },
     {
+      id: "tdah_tag" as ModuleType,
+      label: "TDAH & TAG",
+      icon: HeartHandshake,
+      badge: null,
+    },
+    {
       id: "courses" as ModuleType,
       label: "Food",
       icon: ShoppingBag,
@@ -159,6 +169,24 @@ export const Sidebar: React.FC<SidebarProps> = ({
       icon: FolderGit2,
       badge: null,
     },
+    {
+      id: "voyage" as ModuleType,
+      label: "Voyage",
+      icon: Plane,
+      badge: null,
+    },
+    {
+      id: "informaticien" as ModuleType,
+      label: "Informaticien",
+      icon: Laptop,
+      badge: null,
+    },
+    {
+      id: "apps" as ModuleType,
+      label: "Apps",
+      icon: AppWindow,
+      badge: null,
+    },
   ];
 
   return (
@@ -173,15 +201,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
           {!collapsed ? (
             <div className="flex items-end gap-2">
               <span className="font-logo text-2xl font-bold tracking-wide text-white leading-[1.05]">
-                Assistant
-                <br />
-                perso
+                Alfred
               </span>
               <span className="h-2 w-2 rounded-full bg-[#f7b5d5] mb-1.5" />
             </div>
           ) : (
             <div className="mx-auto flex items-center justify-center py-1">
-              <span className="font-logo text-xl font-bold text-white">AP</span>
+              <span className="font-logo text-xl font-bold text-white">A</span>
               <span className="h-2 w-2 rounded-full bg-[#f7b5d5] ml-0.5 mb-2" />
             </div>
           )}

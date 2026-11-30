@@ -70,7 +70,7 @@ function localFallbackClassify(text: string, req: BrainDumpRequest): BrainDumpRe
       targetModule: "courses",
       moduleLabel: "Food & Courses",
       summary: trimmed,
-      suggestion: "Ajouté directement à votre liste de courses.",
+      suggestion: "Ajouté directement à ton liste de courses.",
       actionType: "add_shopping",
       payload: {
         title: trimmed.replace(/^(acheter|penser à acheter|prendre)\s+/i, "").trim() || trimmed,
@@ -86,7 +86,7 @@ function localFallbackClassify(text: string, req: BrainDumpRequest): BrainDumpRe
       targetModule: "courses",
       moduleLabel: "Frigo & Placards",
       summary: trimmed,
-      suggestion: "Ajouté à votre inventaire du frigo.",
+      suggestion: "Ajouté à ton inventaire du frigo.",
       actionType: "add_pantry",
       payload: {
         title: trimmed,
@@ -105,7 +105,7 @@ function localFallbackClassify(text: string, req: BrainDumpRequest): BrainDumpRe
       summary: trimmed,
       suggestion: firstDispute
         ? `Note ajoutée au dossier « ${firstDispute.adversary} ».`
-        : "Enregistré dans vos rappels prioritaires (module Litiges).",
+        : "Enregistré dans tes rappels prioritaires (module Litiges).",
       actionType: firstDispute ? "add_dispute_note" : "add_reminder",
       payload: {
         title: trimmed,
@@ -145,7 +145,7 @@ function localFallbackClassify(text: string, req: BrainDumpRequest): BrainDumpRe
       targetModule: "dressing",
       moduleLabel: "Dressing",
       summary: trimmed,
-      suggestion: "Ajouté comme pièce dans votre garde-robe.",
+      suggestion: "Ajouté comme pièce dans ton garde-robe.",
       actionType: "add_clothing",
       payload: {
         title: trimmed,

@@ -15,6 +15,7 @@ interface OffProduct {
   additives_tags?: string[];
   labels_tags?: string[];
   image_front_small_url?: string;
+  image_front_url?: string;
   categories?: string;
 }
 
@@ -122,7 +123,7 @@ function formatProduct(p: OffProduct): ScannedFoodProduct | null {
     additivesCount,
     isBio,
     additivesLabel: parts.join(" · "),
-    imageUrl: p.image_front_small_url || null,
+    imageUrl: p.image_front_small_url || p.image_front_url || null,
     suggestedCategory: guessCategory(p.categories),
   };
 }
@@ -145,7 +146,7 @@ export async function GET(request: Request) {
     // Code-barres numérique (EAN-8 à EAN-14)
     if (/^\d{8,14}$/.test(q)) {
       const res = await fetch(
-        `https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(q)}.json?fields=code,product_name,product_name_fr,brands,nutriscore_grade,nova_group,additives_n,additives_tags,labels_tags,image_front_small_url,categories`,
+        `https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(q)}.json?fields=code,product_name,product_name_fr,brands,nutriscore_grade,nova_group,additives_n,additives_tags,labels_tags,image_front_small_url,image_front_url,categories`,
         { headers, cache: "no-store", signal: AbortSignal.timeout(12_000) }
       );
       if (!res.ok) {
@@ -169,7 +170,7 @@ export async function GET(request: Request) {
     url.searchParams.set("langs", "fr");
     url.searchParams.set(
       "fields",
-      "code,product_name,product_name_fr,brands,nutriscore_grade,nova_group,additives_n,additives_tags,labels_tags,image_front_small_url,categories"
+      "code,product_name,product_name_fr,brands,nutriscore_grade,nova_group,additives_n,additives_tags,labels_tags,image_front_small_url,image_front_url,categories"
     );
 
     const res = await fetch(url.toString(), {

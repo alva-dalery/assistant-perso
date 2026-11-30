@@ -11,13 +11,13 @@ export PATH="$HOME/.nvm/versions/node/v22.23.5/bin:/opt/homebrew/bin:/usr/local/
 
 clear
 echo "========================================================"
-echo "   🌟 Assistant perso — Démarrage de votre assistant    "
+echo "   🌟 Alfred — Démarrage de votre assistant             "
 echo "========================================================"
 echo ""
 
 # Vérifier si le serveur tourne déjà sur le port 3000
 if lsof -Pi :3000 -sTCP:LISTEN -t >/dev/null ; then
-    echo "⚡ Le serveur Assistant perso est déjà actif sur le port 3000."
+    echo "⚡ Le serveur Alfred est déjà actif sur le port 3000."
 else
     echo "🚀 Lancement du serveur Next.js en cours..."
     npm run dev &

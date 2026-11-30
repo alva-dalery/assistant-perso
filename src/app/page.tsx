@@ -13,6 +13,8 @@ import { CoursesModule } from "@/components/modules/CoursesModule";
 import { SportModule } from "@/components/modules/SportModule";
 import { LitigesModule } from "@/components/modules/LitigesModule";
 import { ProjetsModule } from "@/components/modules/ProjetsModule";
+import { InformaticienModule } from "@/components/modules/InformaticienModule";
+import { TdahTagModule } from "@/components/modules/TdahTagModule";
 import { CultureModule } from "@/components/modules/CultureModule";
 import { HistoriqueModule } from "@/components/modules/HistoriqueModule";
 import { ParametresModule } from "@/components/modules/ParametresModule";
@@ -44,6 +46,7 @@ import type {
   HealthData,
   LiveEmailSummary,
   ModuleType,
+  MoodState,
   OutfitSuggestion,
   PackingItem,
   PantryItem,
@@ -59,6 +62,8 @@ export default function Home() {
   const [appState, setAppState] = useState<AppState>(() => getSsrInitialAppState());
   const [isHydrated, setIsHydrated] = useState(false);
   const hydratedRef = useRef(false);
+  const skipNextRemoteSyncRef = useRef(false);
+  const remoteSyncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const [isBrainDumpOpen, setIsBrainDumpOpen] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -129,22 +134,106 @@ export default function Home() {
     showToast("Historique des commandes vidé");
   }, [showToast]);
 
-  // Hydratation depuis localStorage au montage
+  // Hydratation depuis localStorage au montage + lecture paramètres URL (OAuth Withings / Raccourci Apple Santé)
   useEffect(() => {
     const loaded = loadAppState();
-    setAppState(loaded);
+    let nextState = loaded;
+
+    if (typeof window !== "undefined") {
+      const params = new URLSearchParams(window.location.search);
+      const moduleParam = params.get("module") as ModuleType | null;
+      if (moduleParam && moduleParam in MODULE_LABELS) {
+        setCurrentModule(moduleParam);
+      }
+
+      if (params.get("apple_sync") === "1") {
+        const numParam = (key: string) => {
+          const raw = params.get(key);
+          if (!raw) return undefined;
+          const n = Number(raw.replace(",", "."));
+          return Number.isFinite(n) ? n : undefined;
+        };
+        const patch: Partial<HealthData> = {
+          lastSyncedAt: new Date().toISOString(),
+          syncSource: "apple_health",
+        };
+        const steps = numParam("steps");
+        const restingHr = numParam("restingHr");
+        const hrv = numParam("hrv");
+        const sleepHours = numParam("sleepHours");
+        const sleepScore = numParam("sleepScore");
+        const weightKg = numParam("weightKg");
+
+        if (steps !== undefined && steps >= 0) patch.steps = Math.round(steps);
+        if (restingHr !== undefined && restingHr >= 30) patch.restingHr = Math.round(restingHr);
+        if (hrv !== undefined && hrv >= 5) patch.hrv = Math.round(hrv);
+        if (sleepHours !== undefined && sleepHours > 0) {
+          patch.sleepHours = Math.round(sleepHours * 10) / 10;
+        }
+        if (sleepScore !== undefined && sleepScore > 0) {
+          patch.sleepScore = Math.min(100, Math.round(sleepScore));
+        }
+        if (weightKg !== undefined && weightKg > 20) {
+          patch.weightKg = Math.round(weightKg * 10) / 10;
+        }
+
+        nextState = {
+          ...loaded,
+          health: { ...loaded.health, ...patch },
+        };
+        setCurrentModule("sante");
+        showToast("Apple Santé synchronisé via Raccourci iOS ✓");
+        window.history.replaceState({}, "", window.location.pathname);
+      }
+    }
+
+    setAppState(nextState);
     setCommandHistory(loadCommandHistory());
     hydratedRef.current = true;
     setIsHydrated(true);
-  }, []);
 
-  // Sauvegarde automatique après chaque changement d'état hydraté
+    // Synchronisation Supabase au montage (Mac ↔ iPhone)
+    fetch("/api/state", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data: { configured?: boolean; state?: AppState | null } | null) => {
+        if (!data?.configured) return;
+        if (data.state && typeof data.state === "object" && data.state.user) {
+          skipNextRemoteSyncRef.current = true;
+          saveAppState(data.state);
+          setAppState(data.state);
+        } else {
+          // Première initialisation : pousse l'état actuel vers Supabase
+          fetch("/api/state", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ state: nextState }),
+          }).catch(() => {});
+        }
+      })
+      .catch(() => {});
+  }, [showToast]);
+
+  // Sauvegarde automatique après chaque changement d'état hydraté (localStorage + Supabase)
   useEffect(() => {
     if (!hydratedRef.current) return;
     const ok = saveAppState(appState);
     if (!ok) {
       showToast("Stockage local plein : exportez une sauvegarde dans Paramètres.");
     }
+
+    if (skipNextRemoteSyncRef.current) {
+      skipNextRemoteSyncRef.current = false;
+      return;
+    }
+
+    if (remoteSyncTimerRef.current) clearTimeout(remoteSyncTimerRef.current);
+    remoteSyncTimerRef.current = setTimeout(() => {
+      fetch("/api/state", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ state: appState }),
+      }).catch(() => {});
+    }, 700);
   }, [appState, showToast]);
 
   // Sauvegarde automatique de l'historique des commandes
@@ -701,6 +790,13 @@ export default function Home() {
     }));
   };
 
+  const handleUpdatePantryQuantity = (id: string, quantity: string) => {
+    setAppState((prev) => ({
+      ...prev,
+      pantry: prev.pantry.map((p) => (p.id === id ? { ...p, quantity } : p)),
+    }));
+  };
+
   const handleDeletePantryItem = (id: string) => {
     const idx = appStateRef.current.pantry.findIndex((p) => p.id === id);
     const target = idx >= 0 ? appStateRef.current.pantry[idx] : undefined;
@@ -1247,6 +1343,13 @@ export default function Home() {
                   onToggleReminder={handleToggleReminder}
                   onDeleteReminder={handleDeleteReminder}
                   onNavigate={setCurrentModule}
+                  onExecuteAssistantAction={handleBrainDumpAction}
+                  onSetMood={(mood: MoodState) =>
+                    setAppState((prev) => ({
+                      ...prev,
+                      user: { ...prev.user, moodToday: mood },
+                    }))
+                  }
                 />
               )}
 
@@ -1295,6 +1398,23 @@ export default function Home() {
                 </div>
               )}
 
+              {currentModule === "tdah_tag" && (
+                <div className="w-full pt-2">
+                  <TdahTagModule
+                    energyToday={appState.user.energyToday}
+                    moodToday={appState.user.moodToday}
+                    onSetMood={(mood: MoodState) =>
+                      setAppState((prev) => ({
+                        ...prev,
+                        user: { ...prev.user, moodToday: mood },
+                      }))
+                    }
+                    onAddReminder={handleAddReminder}
+                    onToggleFocusMode={handleToggleFocusMode}
+                  />
+                </div>
+              )}
+
               {currentModule === "courses" && (
                 <div className="w-full pt-2">
                   <CoursesModule
@@ -1305,6 +1425,7 @@ export default function Home() {
                     onAddPantryItem={handleAddPantryItem}
                     onAddMultiplePantryItems={handleAddMultiplePantryItems}
                     onUpdatePantryStatus={handleUpdatePantryStatus}
+                    onUpdatePantryQuantity={handleUpdatePantryQuantity}
                     onDeletePantryItem={handleDeletePantryItem}
                     onSetRecipes={handleSetRecipes}
                     onAddShoppingItem={handleAddShoppingItem}
@@ -1349,7 +1470,41 @@ export default function Home() {
               {currentModule === "projets" && (
                 <div className="w-full pt-2">
                   <ProjetsModule
+                    projects={appState.projects.filter(
+                      (p) => p.category !== "voyage" && p.category !== "apps"
+                    )}
+                    onCreateProject={handleCreateProject}
+                    onUpdateProject={handleUpdateProject}
+                    onDeleteProject={handleDeleteProject}
+                    onToggleTask={handleToggleProjectTask}
+                  />
+                </div>
+              )}
+
+              {currentModule === "voyage" && (
+                <div className="w-full h-[calc(100vh-2rem)] pt-1">
+                  <iframe
+                    src="/voyage-thailande/index.html"
+                    title="Voyage Thaïlande 2026"
+                    className="w-full h-full rounded-[2rem] border border-slate-200/80 bg-[#FAF7F2] shadow-sm"
+                  />
+                </div>
+              )}
+
+              {currentModule === "informaticien" && (
+                <div className="w-full pt-2">
+                  <InformaticienModule />
+                </div>
+              )}
+
+              {currentModule === "apps" && (
+                <div className="w-full pt-2">
+                  <ProjetsModule
+                    key="apps"
                     projects={appState.projects}
+                    lockedCategory="apps"
+                    sectionTitle="Apps"
+                    sectionSubtitle="Tes petites applications créées (SideFolder & CallRecap)."
                     onCreateProject={handleCreateProject}
                     onUpdateProject={handleUpdateProject}
                     onDeleteProject={handleDeleteProject}

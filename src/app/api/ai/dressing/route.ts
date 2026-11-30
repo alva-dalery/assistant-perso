@@ -138,7 +138,7 @@ ${wardrobeLines || "(inventaire vide)"}`,
     const clothes = body.clothes ?? [];
     if (clothes.length === 0) {
       return NextResponse.json(
-        { error: "Ajoutez d'abord des vêtements dans votre garde-robe." },
+        { error: "Ajoute d'abord des vêtements dans ton garde-robe." },
         { status: 400 }
       );
     }
@@ -197,7 +197,7 @@ ${catalog}`,
         occasion: data.occasion || body.occasion || "Quotidien",
         temperatureRange: data.temperatureRange || body.weather || "Tempéré",
         itemIds: filteredIds.length > 0 ? filteredIds : clothes.slice(0, 3).map((c) => c.id),
-        whyItWorks: data.whyItWorks || "Association équilibrée selon votre profil.",
+        whyItWorks: data.whyItWorks || "Association équilibrée selon ton profil.",
         model,
       },
       { headers: { "Cache-Control": "no-store" } }

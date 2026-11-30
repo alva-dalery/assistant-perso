@@ -246,7 +246,7 @@ export const ParametresModule: React.FC<ParametresModuleProps> = ({
     const a = document.createElement("a");
     const stamp = new Date().toISOString().slice(0, 10);
     a.href = url;
-    a.download = `assistant-perso-sauvegarde-${stamp}.json`;
+    a.download = `alfred-sauvegarde-${stamp}.json`;
     a.click();
     URL.revokeObjectURL(url);
     onNotify("Sauvegarde JSON téléchargée (sans clés API).");
@@ -489,12 +489,12 @@ export const ParametresModule: React.FC<ParametresModuleProps> = ({
                   <p className="text-xs text-slate-500">Sommeil, VFC, Pouls, Pas</p>
                 </div>
               </div>
-              <span className="text-[10px] px-3 py-1 rounded-full font-bold bg-slate-100 text-slate-600 border border-slate-200">
-                Saisie manuelle
+              <span className="text-[10px] px-3 py-1 rounded-full font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                Withings & Apple Santé ✓
               </span>
             </div>
             <p className="text-xs text-slate-600 leading-relaxed">
-              Sans backend OAuth Withings / Apple HealthKit, vos mesures du jour se mettent à jour manuellement dans le module <strong>Santé</strong> et sont sauvegardées dans votre navigateur.
+              Synchronisez ton compte <strong>Withings</strong> (OAuth 2.0 officiel) ou importez tes données <strong>Apple Santé</strong> (fichier <code>export.xml</code> / <code>.json</code> / <code>.csv</code> ou Raccourci iOS) directement depuis le module <strong>Santé</strong>.
             </p>
           </div>
         </div>
@@ -511,7 +511,7 @@ export const ParametresModule: React.FC<ParametresModuleProps> = ({
                   <span>Profil Personnel & Directives IA</span>
                 </h4>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  Utilisé par DeepSeek pour vos brouillons d'emails, vos tenues, la météo et le coaching TDAH.
+                  Utilisé par DeepSeek pour tes brouillons d'emails, tes tenues, la météo et le coaching TDAH.
                 </p>
               </div>
 
@@ -623,7 +623,7 @@ export const ParametresModule: React.FC<ParametresModuleProps> = ({
                 Sauvegarde locale (Export / Import JSON)
               </h4>
               <p className="text-slate-500 mt-0.5">
-                Toutes vos données (projets, litiges, dressing, frigo, rappels, culture, colis) sont enregistrées automatiquement dans ce navigateur. Exportez un fichier JSON pour changer d'appareil ou archiver. Les clés API ne sont jamais incluses dans l'export.
+                Toutes tes données (projets, litiges, dressing, frigo, rappels, culture, colis) sont enregistrées automatiquement dans ce navigateur. Exportez un fichier JSON pour changer d'appareil ou archiver. Les clés API ne sont jamais incluses dans l'export.
               </p>
             </div>
 
@@ -796,7 +796,7 @@ export const ParametresModule: React.FC<ParametresModuleProps> = ({
             <div className="p-4 rounded-2xl bg-amber-50/70 border border-amber-200/70 text-[11px] text-amber-950 space-y-1">
               <span className="font-bold block">Recommandé en production (Vercel / local) :</span>
               <p>
-                Ajoutez <code>DEEPSEEK_API_KEY=sk-...</code> dans votre fichier <code>.env.local</code> (puis redémarrez le serveur) ou dans <strong>Vercel → Settings → Environment Variables</strong>.
+                Ajoute <code>DEEPSEEK_API_KEY=sk-...</code> dans ton fichier <code>.env.local</code> (puis redémarrez le serveur) ou dans <strong>Vercel → Settings → Environment Variables</strong>.
               </p>
             </div>
 
@@ -872,8 +872,8 @@ export const ParametresModule: React.FC<ParametresModuleProps> = ({
             <div className="p-4 rounded-2xl bg-amber-50/70 border border-amber-200/70 text-[11px] text-amber-900 space-y-1.5">
               <span className="font-bold block">Mise en place, une seule fois</span>
               <p>1. myaccount.google.com → Sécurité → activer la validation en deux étapes.</p>
-              <p>2. Sécurité → Mots de passe des applications → générer « Assistant perso ».</p>
-              <p>3. Ajoutez GMAIL_USER et GMAIL_APP_PASSWORD dans .env.local ou Vercel.</p>
+              <p>2. Sécurité → Mots de passe des applications → générer « Alfred ».</p>
+              <p>3. Ajoute GMAIL_USER et GMAIL_APP_PASSWORD dans .env.local ou Vercel.</p>
               {gmailCheckedAt && <p className="opacity-70">Dernier test : {gmailCheckedAt}</p>}
             </div>
 

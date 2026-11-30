@@ -1213,7 +1213,7 @@ export const GmailInbox: React.FC<GmailInboxProps> = ({
                     }
                 }
             } catch {
-                setError("Connexion à l'API impossible. Vérifiez votre connexion réseau.");
+                setError("Connexion à l'API impossible. Vérifie ton connexion réseau.");
             } finally {
                 setLoading(false);
             }
@@ -2686,7 +2686,7 @@ export const GmailInbox: React.FC<GmailInboxProps> = ({
         if (!target || !tracking) return;
         const destination = commandFolder || defaultCommandFolder;
         if (!destination) {
-            setFeedback("Choisissez d'abord le dossier de rangement.");
+            setFeedback("Choisis d'abord le dossier de rangement.");
             return;
         }
         const label =
@@ -2974,7 +2974,7 @@ export const GmailInbox: React.FC<GmailInboxProps> = ({
         if (!detail) return;
         const message = detail;
         if (!destination) {
-            setFeedback("Choisissez d'abord un dossier de destination.");
+            setFeedback("Choisis d'abord un dossier de destination.");
             return;
         }
         setMoving(true);
@@ -3008,7 +3008,7 @@ export const GmailInbox: React.FC<GmailInboxProps> = ({
         if (!detail) return;
         if (
             !window.confirm(
-                "Supprimer ce mail ? Vérifiez que la facture a bien été téléchargée depuis le lien."
+                "Supprimer ce mail ? Vérifie que la facture a bien été téléchargée depuis le lien."
             )
         ) {
             return;
@@ -3073,7 +3073,7 @@ export const GmailInbox: React.FC<GmailInboxProps> = ({
     const submitReply = async (mode: "draft" | "send") => {
         if (!detail) return;
         if (!reply.trim()) {
-            setFeedback("Écrivez d'abord votre réponse.");
+            setFeedback("Écris d'abord ton réponse.");
             return;
         }
         if (
@@ -3162,7 +3162,7 @@ export const GmailInbox: React.FC<GmailInboxProps> = ({
         return (
             <div className="p-10 rounded-[2.2rem] bg-white border border-slate-200/70 shadow-sm flex items-center gap-3 text-sm text-slate-600">
                 <Loader2 className="h-4 w-4 animate-spin text-teal-600" />
-                <span>Connexion à votre boîte Gmail…</span>
+                <span>Connexion à ton boîte Gmail…</span>
             </div>
         );
     }
@@ -3190,12 +3190,12 @@ export const GmailInbox: React.FC<GmailInboxProps> = ({
                     <li>
                         Toujours dans Sécurité, ouvrez{" "}
                         <span className="font-semibold">Mots de passe des applications</span> et générez-en un
-                        pour « Assistant perso » (16 caractères).
+                        pour « Alfred » (16 caractères).
                     </li>
                     <li>
                         Sur Vercel : <span className="font-semibold">Settings → Environment Variables</span>, ajoutez
                         <code className="mx-1 px-1.5 py-0.5 rounded bg-slate-100 font-mono">GMAIL_USER</code>
-                        (votre adresse Gmail) et
+                        (ton adresse Gmail) et
                         <code className="mx-1 px-1.5 py-0.5 rounded bg-slate-100 font-mono">GMAIL_APP_PASSWORD</code>
                         (les 16 caractères), pour <span className="font-semibold">Production</span>.
                     </li>
@@ -4927,7 +4927,7 @@ export const GmailInbox: React.FC<GmailInboxProps> = ({
                                     <div className="flex flex-wrap items-center justify-between gap-2">
                                         <div className="flex items-center gap-2 flex-wrap">
                                             <span className="text-[11px] font-bold text-slate-500">
-                                                {draftIntent ? `Réponse proposée · ${draftIntent}` : "Votre réponse"}
+                                                {draftIntent ? `Réponse proposée · ${draftIntent}` : "Ton réponse"}
                                                 {styleSamples > 0 ? ` · style appris (${styleSamples})` : ""}
                                             </span>
                                             {draftAiPowered !== null && (
@@ -4976,12 +4976,12 @@ export const GmailInbox: React.FC<GmailInboxProps> = ({
                                         value={reply}
                                         onChange={(event) => setReply(event.target.value)}
                                         rows={6}
-                                        placeholder="Écrivez ou générez une réponse, puis relisez avant d'envoyer."
+                                        placeholder="Écris ou générez une réponse, puis relisez avant d'envoyer."
                                         className="w-full bg-white border border-slate-200 rounded-2xl p-3 text-xs text-slate-800 focus:outline-none focus:border-teal-500 resize-y"
                                     />
 
                                     <p className="text-[10px] text-slate-500">
-                                        Rien n'est envoyé sans votre validation : « Enregistrer en brouillon » dépose le
+                                        Rien n'est envoyé sans ton validation : « Enregistrer en brouillon » dépose le
                                         texte dans Gmail, « Envoyer maintenant » demande une confirmation.
                                     </p>
 

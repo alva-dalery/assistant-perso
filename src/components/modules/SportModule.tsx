@@ -257,7 +257,7 @@ export const SportModule: React.FC<SportModuleProps> = ({
                   Séance terminée avec succès ! 🎉
                 </h3>
                 <p className="text-sm text-slate-500 mt-2 max-w-md mx-auto">
-                  Séance enregistrée dans votre historique hebdomadaire.
+                  Séance enregistrée dans ton historique hebdomadaire.
                 </p>
               </div>
 
@@ -398,7 +398,7 @@ export const SportModule: React.FC<SportModuleProps> = ({
                 <span>Sport & Mouvement Adaptatif</span>
               </h3>
               <p className="text-xs text-slate-500 mt-1">
-                Séances adaptées à votre énergie • Génération sur mesure par DeepSeek • Historique enregistré
+                Séances adaptées à ton énergie • Génération sur mesure par DeepSeek • Historique enregistré
               </p>
             </div>
 

@@ -1,0 +1,610 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dossier Litige Photovoltaïque — Véronique Dalery</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root {
+      --background: #f8fafc;
+      --content: #f1f5f9;
+      --card: #ffffff;
+      --border: #e2e8f0;
+      --foreground: #0f172a;
+      --muted-foreground: #475569;
+      --primary: #2563eb;
+      --primary-foreground: #ffffff;
+      --warning: #d97706;
+      --error: #dc2626;
+      --success: #16a34a;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --background: #0b1120;
+        --content: #1e293b;
+        --card: #0f172a;
+        --border: #334155;
+        --foreground: #f8fafc;
+        --muted-foreground: #94a3b8;
+        --primary: #3b82f6;
+        --primary-foreground: #ffffff;
+        --warning: #f59e0b;
+        --error: #ef4444;
+        --success: #22c55e;
+      }
+    }
+    .tab-btn[aria-selected="true"] {
+      background-color: var(--primary);
+      color: var(--primary-foreground);
+      border-color: var(--primary);
+    }
+    .tab-panel.hidden {
+      display: none;
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-0 font-sans">
+  <div class="max-w-6xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+
+    <!-- Header -->
+    <header class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-5 sm:p-6 space-y-4 shadow-sm">
+      <div class="flex flex-col md:flex-row md:items-start md:justify-between gap-4">
+        <div class="space-y-1.5">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-red-500/15 text-[var(--error)] border border-red-500/30">
+              Litige en cours — Démarchage &amp; Crédit affecté
+            </span>
+            <span class="px-2.5 py-0.5 rounded-full text-xs font-medium bg-amber-500/15 text-[var(--warning)] border border-amber-500/30">
+              Personne vulnérable
+            </span>
+          </div>
+          <h1 class="text-xl sm:text-2xl font-bold tracking-tight">
+            Dossier Photovoltaïque — Mme Véronique Dalery
+          </h1>
+          <p class="text-sm text-[var(--muted-foreground)]">
+            32 A Avenue du Chater, Lot 3 Hameau de Francheville, 69340 Francheville &bull; Née le 20/10/1962 &bull; Dossier EKO 2652 / VDE² 262877
+          </p>
+        </div>
+        <div class="flex flex-wrap gap-2 text-xs">
+          <div class="px-3 py-2 rounded-lg bg-[var(--content)] border border-[var(--border)]">
+            <div class="text-[var(--muted-foreground)]">Contrat EDF OA</div>
+            <div class="font-mono font-semibold">BTA1563551 (S21)</div>
+          </div>
+          <div class="px-3 py-2 rounded-lg bg-[var(--content)] border border-[var(--border)]">
+            <div class="text-[var(--muted-foreground)]">Crédit Cofidis</div>
+            <div class="font-mono font-semibold">ID 407221639</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- KPI Strip -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 pt-2">
+        <div class="p-3.5 rounded-lg bg-[var(--content)] border border-[var(--border)]">
+          <div class="text-xs text-[var(--muted-foreground)]">Montant TTC &amp; Crédit Cofidis</div>
+          <div class="text-xl font-bold tabular-nums text-[var(--error)] mt-0.5">30 900 €</div>
+          <div class="text-xs text-[var(--muted-foreground)] mt-0.5">180 mois &bull; Report 6 mois &bull; 0 € apport</div>
+        </div>
+        <div class="p-3.5 rounded-lg bg-[var(--content)] border border-[var(--border)]">
+          <div class="text-xs text-[var(--muted-foreground)]">Mensualité promise (EKO)</div>
+          <div class="text-xl font-bold tabular-nums text-[var(--warning)] mt-0.5">139 €/mois</div>
+          <div class="text-xs text-[var(--muted-foreground)] mt-0.5">Calcul fictif à 0 % sur 25 030 €</div>
+        </div>
+        <div class="p-3.5 rounded-lg bg-[var(--content)] border border-[var(--border)]">
+          <div class="text-xs text-[var(--muted-foreground)]">Assurance seule (Cofidis)</div>
+          <div class="text-xl font-bold tabular-nums text-[var(--error)] mt-0.5">~64,89 €/mois</div>
+          <div class="text-xs text-[var(--muted-foreground)] mt-0.5">0,21 %/mois hors intérêts du prêt</div>
+        </div>
+        <div class="p-3.5 rounded-lg bg-[var(--content)] border border-[var(--border)]">
+          <div class="text-xs text-[var(--muted-foreground)]">Facture EDF annuelle (avant)</div>
+          <div class="text-xl font-bold tabular-nums mt-0.5">2 835 €/an</div>
+          <div class="text-xs text-[var(--muted-foreground)] mt-0.5">11 899 kWh (~236 €/mois)</div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Navigation Tabs -->
+    <nav class="flex flex-wrap gap-2" role="tablist" aria-label="Sections du litige">
+      <button class="tab-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] transition-colors cursor-pointer" role="tab" aria-selected="true" data-tab="overview">
+        Vue d'ensemble &amp; Acteurs
+      </button>
+      <button class="tab-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] transition-colors cursor-pointer" role="tab" aria-selected="false" data-tab="timeline">
+        Chronologie (11 dates)
+      </button>
+      <button class="tab-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] transition-colors cursor-pointer" role="tab" aria-selected="false" data-tab="finance">
+        Analyse financière
+      </button>
+      <button class="tab-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] transition-colors cursor-pointer" role="tab" aria-selected="false" data-tab="legal">
+        Anomalies &amp; Leviers juridiques
+      </button>
+      <button class="tab-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium border border-[var(--border)] bg-[var(--card)] text-[var(--foreground)] transition-colors cursor-pointer" role="tab" aria-selected="false" data-tab="actions">
+        Pièces manquantes &amp; Actions
+      </button>
+    </nav>
+
+    <!-- TAB 1: OVERVIEW -->
+    <section id="tab-overview" class="tab-panel space-y-5">
+      <div class="bg-[var(--card)] border border-amber-500/40 rounded-xl p-5 space-y-2 shadow-sm">
+        <h2 class="text-base font-semibold flex items-center gap-2">
+          <span class="w-2.5 h-2.5 rounded-full bg-[var(--warning)] inline-block"></span>
+          Synthèse de la situation &amp; contexte de vulnérabilité
+        </h2>
+        <p class="text-sm text-[var(--muted-foreground)] leading-relaxed">
+          Mme Véronique Dalery (souffrant de dépression et d'alcoolisme depuis de nombreuses années) a été démarchée par téléphone en septembre 2025 par la société <strong>EKO HABITATIONS</strong>. Sans souvenir précis de la prise de contact initiale, elle s'est retrouvée engagée sur un projet photovoltaïque de <strong>9 kWc</strong> facturé <strong>30 900 € TTC</strong> et financé intégralement par un crédit amortissable <strong>COFIDIS Projexio</strong> sur 15 ans (180 mois) avec 6 mois de report. La promesse d'économies et d'autofinancement à 139 €/mois est mathématiquement et financièrement fausse.
+        </p>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-5 space-y-4 shadow-sm">
+          <h2 class="text-base font-semibold">Acteurs identifiés au dossier</h2>
+          <div class="space-y-3 text-sm">
+            <div class="p-3.5 rounded-lg bg-[var(--content)] border border-[var(--border)] space-y-2">
+              <div class="flex items-center justify-between">
+                <span class="font-semibold">1. EKO HABITATIONS</span>
+                <span class="text-xs px-2 py-0.5 rounded bg-red-500/15 text-[var(--error)]">Installateur / Démarcheur</span>
+              </div>
+              <div class="text-xs text-[var(--muted-foreground)]">
+                SAS 30 000 € &bull; SIREN : <strong>911 505 741</strong> (RCS Lyon) &bull; 33 Quai Arloing, 69009 Lyon<br/>
+                Interlocuteur : <strong>Jordan</strong> (« Eco-technicien ») &bull; jordan.ekohabitations@gmail.com &bull; 06 66 31 60 37<br/>
+                Site : www.eko-habitations.fr &bull; Réf. dossier : <strong>EKO 2652</strong>
+              </div>
+              <div class="flex flex-wrap gap-1.5 pt-1 text-[11px]">
+                <span class="text-[var(--muted-foreground)] self-center mr-1">Avis en ligne :</span>
+                <a href="https://fr.trustpilot.com/review/eko-habitations.fr" target="_blank" rel="noopener noreferrer" class="px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--card)] text-[var(--primary)] hover:underline">Trustpilot ↗</a>
+                <a href="https://www.eldo.com/pro/eko_habitations/" target="_blank" rel="noopener noreferrer" class="px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--card)] text-[var(--primary)] hover:underline">Eldo ↗</a>
+                <a href="https://lepanneausolaire.net/annuaire/lyon/eko-habitations/" target="_blank" rel="noopener noreferrer" class="px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--card)] text-[var(--primary)] hover:underline">Le Panneau Solaire ↗</a>
+                <a href="https://www.avis-verifies.com/avis-clients/eko-habitations.fr" target="_blank" rel="noopener noreferrer" class="px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--card)] text-[var(--primary)] hover:underline">Avis Vérifiés ↗</a>
+              </div>
+            </div>
+
+            <div class="p-3.5 rounded-lg bg-[var(--content)] border border-[var(--border)] space-y-1">
+              <div class="flex items-center justify-between">
+                <span class="font-semibold">2. COFIDIS SA</span>
+                <span class="text-xs px-2 py-0.5 rounded bg-amber-500/15 text-[var(--warning)]">Organisme prêteur</span>
+              </div>
+              <div class="text-xs text-[var(--muted-foreground)]">
+                Crédit amortissable <strong>Projexio</strong> &bull; ID client : <strong>407221639</strong> &bull; Tél : 03 28 09 28 09<br/>
+                Parc de la Haute Borne, 61 Av. Halley, 59866 Villeneuve-d'Ascq &bull; SIREN 325 307 106
+              </div>
+            </div>
+
+            <div class="p-3.5 rounded-lg bg-[var(--content)] border border-[var(--border)] space-y-1">
+              <div class="flex items-center justify-between">
+                <span class="font-semibold">3. VOS DÉMARCHES ÉCO ENERGY (VDE²)</span>
+                <span class="text-xs px-2 py-0.5 rounded bg-blue-500/15 text-[var(--primary)]">Mandataire TVA &amp; EDF OA</span>
+              </div>
+              <div class="text-xs text-[var(--muted-foreground)]">
+                SAS 30 000 € &bull; RCS Créteil 882 604 374 &bull; Président : <strong>Serge MEDINA</strong><br/>
+                5 rue Saint Louis, 94410 Saint-Maurice &bull; recup.tva@vos-demarches-eco-energy.fr<br/>
+                Dossier n° <strong>262877</strong> (contact : <em>Brigitte</em>) &bull; Mandatée par EKO Habitations
+              </div>
+            </div>
+
+            <div class="p-3.5 rounded-lg bg-[var(--content)] border border-[var(--border)] space-y-1">
+              <div class="flex items-center justify-between">
+                <span class="font-semibold">4. EDF / Enedis / EDF Obligation d'Achat</span>
+                <span class="text-xs px-2 py-0.5 rounded bg-green-500/15 text-[var(--success)]">Réseau &amp; Rachat</span>
+              </div>
+              <div class="text-xs text-[var(--muted-foreground)]">
+                N° client EDF : <strong>5 026 019 797</strong> &bull; PDL/PRM : <strong>19 178 726 351 633</strong> (9 kVA HC)<br/>
+                Contrat EDF OA : <strong>BTA1563551</strong> (S21) &bull; Affaire Enedis : <strong>2587P4E091810</strong>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-5 space-y-4 shadow-sm">
+          <h2 class="text-base font-semibold">Équipement vendu (selon mail du 23/09/2025)</h2>
+          <div class="space-y-2.5 text-sm">
+            <div class="flex justify-between py-2 border-b border-[var(--border)]">
+              <span class="text-[var(--muted-foreground)]">Puissance totale</span>
+              <span class="font-semibold">9 kWc (autoconsommation + surplus)</span>
+            </div>
+            <div class="flex justify-between py-2 border-b border-[var(--border)]">
+              <span class="text-[var(--muted-foreground)]">Panneaux solaires</span>
+              <span class="font-medium text-right">18 &times; 500 W BOURGEOIS (gar. 30 ans)</span>
+            </div>
+            <div class="flex justify-between py-2 border-b border-[var(--border)]">
+              <span class="text-[var(--muted-foreground)]">Micro-onduleurs</span>
+              <span class="font-medium text-right">9 &times; BOURGEOIS 1000 VA (gar. 25 ans)</span>
+            </div>
+            <div class="flex justify-between py-2 border-b border-[var(--border)]">
+              <span class="text-[var(--muted-foreground)]">Batterie de stockage</span>
+              <span class="font-medium text-right">4 kW (annoté « 6K » à la main) — gar. 10 ans</span>
+            </div>
+            <div class="flex justify-between py-2 border-b border-[var(--border)]">
+              <span class="text-[var(--muted-foreground)]">Monitoring</span>
+              <span class="font-medium text-right">Application HORUS PRO 2.0 BG</span>
+            </div>
+            <div class="flex justify-between py-2">
+              <span class="text-[var(--muted-foreground)]">État du raccordement</span>
+              <span class="font-semibold text-[var(--success)]">Mise en service Enedis le 18/11/2025</span>
+            </div>
+          </div>
+          <div class="p-3 rounded-lg bg-red-500/10 border border-red-500/30 text-xs text-[var(--foreground)]">
+            <strong>Attention :</strong> Le dossier ne contient ni le bon de commande signé, ni la facture détaillée d'EKO Habitations, ni la preuve que la batterie ou le matériel exact a bien été posé conformément au mail.
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: TIMELINE -->
+    <section id="tab-timeline" class="tab-panel hidden space-y-4">
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-5 space-y-4 shadow-sm">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <h2 class="text-base font-semibold">Chronologie vérifiée sur pièces</h2>
+          <div class="flex flex-wrap gap-1.5 text-xs" id="timeline-filters">
+            <button data-filter="all" class="tl-filter px-2.5 py-1 rounded-md bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer">Tout (11)</button>
+            <button data-filter="vente" class="tl-filter px-2.5 py-1 rounded-md bg-[var(--content)] border border-[var(--border)] cursor-pointer">Vente &amp; Crédit</button>
+            <button data-filter="fiscal" class="tl-filter px-2.5 py-1 rounded-md bg-[var(--content)] border border-[var(--border)] cursor-pointer">Mandats VDE²</button>
+            <button data-filter="edf" class="tl-filter px-2.5 py-1 rounded-md bg-[var(--content)] border border-[var(--border)] cursor-pointer">EDF / Enedis</button>
+          </div>
+        </div>
+
+        <div class="relative border-l-2 border-[var(--border)] ml-3 space-y-5 pl-5" id="timeline-list">
+          <div class="tl-item relative" data-cat="edf">
+            <span class="absolute -left-[27px] top-1 w-3 h-3 rounded-full bg-[var(--primary)]"></span>
+            <div class="text-xs font-mono text-[var(--muted-foreground)]">15 septembre 2025</div>
+            <div class="font-semibold text-sm">Attestation titulaire de contrat EDF</div>
+            <p class="text-xs text-[var(--muted-foreground)] mt-0.5">
+              Édition d'une attestation EDF (mentionnant le 32 B / 32 A Av. du Chater) — <strong>8 jours avant</strong> le mail récapitulatif d'EKO Habitations, preuve que les démarches ou sollicitations avaient déjà commencé. (Pièce 13)
+            </p>
+          </div>
+
+          <div class="tl-item relative" data-cat="vente">
+            <span class="absolute -left-[27px] top-1 w-3 h-3 rounded-full bg-[var(--error)]"></span>
+            <div class="text-xs font-mono text-[var(--muted-foreground)]">23 septembre 2025 &bull; 19h26</div>
+            <div class="font-semibold text-sm">Mail EKO HABITATIONS (Jordan) — « Récapitulatif photovoltaïque »</div>
+            <p class="text-xs text-[var(--muted-foreground)] mt-0.5">
+              Fait suite à un <strong>entretien téléphonique du même jour</strong>. Annonce 30 900 € TTC, 5 870 € d'aides (dont 5 150 € de TVA avec fausse urgence au 15/10/2025), « net 25 030 € soit 139 €/mois sur 180 mois », et mention ambiguë l'invitant à ne pas faire d'autre simulation sur internet (pouvant viser à éviter les doublons de rappels, mais décourageant de fait la comparaison). (Pièces 01 &amp; 02)
+            </p>
+          </div>
+
+          <div class="tl-item relative" data-cat="vente">
+            <span class="absolute -left-[27px] top-1 w-3 h-3 rounded-full bg-[var(--error)]"></span>
+            <div class="text-xs font-mono text-[var(--muted-foreground)]">30 septembre 2025</div>
+            <div class="font-semibold text-sm">Acceptation du crédit COFIDIS Projexio (30 900 €)</div>
+            <p class="text-xs text-[var(--muted-foreground)] mt-0.5">
+              Courrier Cofidis confirmant le crédit amortissable de <strong>30 900,00 €</strong> sur <strong>180 mois</strong>, apport 0 €, <strong>report de 6 mois</strong>, assurance emprunteur facultative à <strong>0,21 %/mois</strong>. Financement prévu à la fin des travaux. (Pièce 03)
+            </p>
+          </div>
+
+          <div class="tl-item relative" data-cat="fiscal">
+            <span class="absolute -left-[27px] top-1 w-3 h-3 rounded-full bg-[var(--warning)]"></span>
+            <div class="text-xs font-mono text-[var(--muted-foreground)]">14 octobre 2025</div>
+            <div class="font-semibold text-sm">Signature des mandats fiscaux VDE² (TVA / micro-BIC)</div>
+            <p class="text-xs text-[var(--muted-foreground)] mt-0.5">
+              Signature du <em>Mandat formalités fiscales</em> (« Bon pour mandat »), de la <em>Lettre d'option à la TVA</em> (début d'activité 14/10/2025) et de la <em>Déclaration d'assujettissement à la TVA</em> autorisant VDE² à compléter SIREN et n° BTA. (Pièces 05, 06, 07)
+            </p>
+          </div>
+
+          <div class="tl-item relative" data-cat="edf">
+            <span class="absolute -left-[27px] top-1 w-3 h-3 rounded-full bg-[var(--primary)]"></span>
+            <div class="text-xs font-mono text-[var(--muted-foreground)]">26 octobre 2025</div>
+            <div class="font-semibold text-sm">Facture annuelle EDF : 2 835,17 € TTC</div>
+            <p class="text-xs text-[var(--muted-foreground)] mt-0.5">
+              Consommation réelle sur 12 mois (25/10/2024–24/10/2025) : <strong>11 899 kWh</strong> (4 482 HC + 7 417 HP), soit ~236 €/mois au total. (Pièce 12)
+            </p>
+          </div>
+
+          <div class="tl-item relative" data-cat="edf">
+            <span class="absolute -left-[27px] top-1 w-3 h-3 rounded-full bg-[var(--primary)]"></span>
+            <div class="text-xs font-mono text-[var(--muted-foreground)]">29 octobre 2025</div>
+            <div class="font-semibold text-sm">Réception demande de raccordement EDF OA (BTA1563551)</div>
+            <p class="text-xs text-[var(--muted-foreground)] mt-0.5">
+              Enedis informe EDF OA du souhait de contrat S21 (affaire 2587P4E091810). (Pièce 09)
+            </p>
+          </div>
+
+          <div class="tl-item relative" data-cat="fiscal">
+            <span class="absolute -left-[27px] top-1 w-3 h-3 rounded-full bg-[var(--warning)]"></span>
+            <div class="text-xs font-mono text-[var(--muted-foreground)]">3 novembre 2025</div>
+            <div class="font-semibold text-sm">Mandat de représentation EDF OA au profit de VDE²</div>
+            <p class="text-xs text-[var(--muted-foreground)] mt-0.5">
+              Donne pouvoir exclusif à VDE² (Serge MEDINA) pour élaborer, signer et facturer le contrat d'achat EDF OA. (Pièce 08)
+            </p>
+          </div>
+
+          <div class="tl-item relative" data-cat="edf">
+            <span class="absolute -left-[27px] top-1 w-3 h-3 rounded-full bg-[var(--success)]"></span>
+            <div class="text-xs font-mono text-[var(--muted-foreground)]">18 novembre 2025 (notifié le 30/11)</div>
+            <div class="font-semibold text-sm">Mise en service Enedis de l'installation</div>
+            <p class="text-xs text-[var(--muted-foreground)] mt-0.5">
+              L'installation est raccordée et mise en service. EDF OA demande de compléter le dossier en ligne. (Pièce 10)
+            </p>
+          </div>
+
+          <div class="tl-item relative" data-cat="edf">
+            <span class="absolute -left-[27px] top-1 w-3 h-3 rounded-full bg-[var(--primary)]"></span>
+            <div class="text-xs font-mono text-[var(--muted-foreground)]">23 décembre 2025</div>
+            <div class="font-semibold text-sm">Contrat EDF OA prêt pour signature (Saygo)</div>
+            <p class="text-xs text-[var(--muted-foreground)] mt-0.5">
+              EDF OA annonce l'envoi sous 48h du contrat via Saygo (noreply@saygo.fr) pour signature électronique. (Pièce 11)
+            </p>
+          </div>
+
+          <div class="tl-item relative" data-cat="fiscal">
+            <span class="absolute -left-[27px] top-1 w-3 h-3 rounded-full bg-[var(--warning)]"></span>
+            <div class="text-xs font-mono text-[var(--muted-foreground)]">25 mars 2026 &bull; 15h55</div>
+            <div class="font-semibold text-sm">Envoi tardif des pièces à VDE² (Dossier 262877 — Brigitte)</div>
+            <p class="text-xs text-[var(--muted-foreground)] mt-0.5">
+              Mme Dalery envoie les PDF à VDE². Sur la fiche jointe, « Non » est coché pour le BTA et le raccordement alors que l'installation tourne depuis novembre 2025 — signe de désorientation. (Mail + Pièce 04)
+            </p>
+          </div>
+
+          <div class="tl-item relative" data-cat="edf">
+            <span class="absolute -left-[27px] top-1 w-3 h-3 rounded-full bg-[var(--muted-foreground)]"></span>
+            <div class="text-xs font-mono text-[var(--muted-foreground)]">12 mai 2026 &rarr; 24 juillet 2026</div>
+            <div class="font-semibold text-sm">Appels EDF &amp; transfert du dossier au fils</div>
+            <p class="text-xs text-[var(--muted-foreground)] mt-0.5">
+              Notes manuscrites sur la chemise violette (numéros Assistance TVA et Service Photovoltaïque EDF du 12/05/2026). Le 24/07/2026, transfert de tous les mails et photos à Niels Dalery. (Pièce 14)
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: FINANCE -->
+    <section id="tab-finance" class="tab-panel hidden space-y-5">
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-5 space-y-4 shadow-sm">
+          <h2 class="text-base font-semibold">Promesse EKO Habitations vs Réalité financière</h2>
+          <div class="overflow-x-auto">
+            <table class="w-full text-xs sm:text-sm border-collapse">
+              <thead>
+                <tr class="border-b border-[var(--border)] text-left text-[var(--muted-foreground)]">
+                  <th class="py-2 pr-2">Poste</th>
+                  <th class="py-2 px-2">Discours EKO (23/09)</th>
+                  <th class="py-2 pl-2">Réalité constatée</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-[var(--border)]">
+                <tr>
+                  <td class="py-2.5 pr-2 font-medium">Prix TTC installation</td>
+                  <td class="py-2.5 px-2">30 900 €</td>
+                  <td class="py-2.5 pl-2 font-semibold text-[var(--error)]">30 900 € (très surévalué pour 9 kWc)</td>
+                </tr>
+                <tr>
+                  <td class="py-2.5 pr-2 font-medium">TVA récupérable</td>
+                  <td class="py-2.5 px-2 text-[var(--success)]">-5 150 € (avant 15/10)</td>
+                  <td class="py-2.5 pl-2 text-[var(--warning)]">Incertain, lourd fiscalement (micro-BIC, SIREN)</td>
+                </tr>
+                <tr>
+                  <td class="py-2.5 pr-2 font-medium">Prime EDF</td>
+                  <td class="py-2.5 px-2">-720 €</td>
+                  <td class="py-2.5 pl-2">Versée après 1 an, si dossier complet</td>
+                </tr>
+                <tr>
+                  <td class="py-2.5 pr-2 font-medium">Capital emprunté</td>
+                  <td class="py-2.5 px-2">25 030 € « net »</td>
+                  <td class="py-2.5 pl-2 font-semibold text-[var(--error)]">30 900 € (0 € d'apport chez Cofidis)</td>
+                </tr>
+                <tr>
+                  <td class="py-2.5 pr-2 font-medium">Taux &amp; report</td>
+                  <td class="py-2.5 px-2">Oubliés (25 030 / 180 = 139 €)</td>
+                  <td class="py-2.5 pl-2 font-semibold text-[var(--error)]">Report 6 mois + intérêts sur 180 mois</td>
+                </tr>
+                <tr>
+                  <td class="py-2.5 pr-2 font-medium">Assurance emprunteur</td>
+                  <td class="py-2.5 px-2">Non mentionnée</td>
+                  <td class="py-2.5 pl-2 font-semibold text-[var(--error)]">0,21 %/mois = 64,89 €/mois (11 680 € sur 15 ans)</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-5 space-y-4 shadow-sm">
+          <div class="space-y-1">
+            <h2 class="text-base font-semibold">Simulateur du coût réel du crédit Cofidis</h2>
+            <p class="text-xs text-[var(--muted-foreground)]">
+              Le TAEG exact figure sur l'offre de prêt Cofidis (à récupérer). Ajustez le taux annuel estimé pour mesurer l'écart avec la promesse de <strong>139 €/mois</strong>.
+            </p>
+          </div>
+
+          <div class="p-3.5 rounded-lg bg-[var(--content)] border border-[var(--border)] space-y-2">
+            <div class="flex justify-between text-xs">
+              <label for="rate-slider" class="text-[var(--muted-foreground)]">Taux d'intérêt annuel estimé (hors assurance)</label>
+              <span id="rate-label" class="font-mono font-semibold">5,5 %</span>
+            </div>
+            <input id="rate-slider" type="range" min="2" max="9" step="0.5" value="5.5" class="w-full accent-[var(--primary)]" />
+          </div>
+
+          <div class="grid grid-cols-2 gap-3 text-sm">
+            <div class="p-3 rounded-lg bg-[var(--content)] border border-[var(--border)]">
+              <div class="text-xs text-[var(--muted-foreground)]">Mensualité crédit (hors ass.)</div>
+              <div id="sim-loan" class="text-lg font-bold tabular-nums mt-0.5">—</div>
+            </div>
+            <div class="p-3 rounded-lg bg-[var(--content)] border border-[var(--border)]">
+              <div class="text-xs text-[var(--muted-foreground)]">Assurance (0,21 %/mois fixe)</div>
+              <div class="text-lg font-bold tabular-nums text-[var(--warning)] mt-0.5">64,89 €</div>
+            </div>
+            <div class="p-3 rounded-lg bg-red-500/10 border border-red-500/30">
+              <div class="text-xs text-[var(--muted-foreground)]">Mensualité totale réelle</div>
+              <div id="sim-total-month" class="text-lg font-bold tabular-nums text-[var(--error)] mt-0.5">—</div>
+            </div>
+            <div class="p-3 rounded-lg bg-red-500/10 border border-red-500/30">
+              <div class="text-xs text-[var(--muted-foreground)]">Coût total sur 180 mois</div>
+              <div id="sim-total-15y" class="text-lg font-bold tabular-nums text-[var(--error)] mt-0.5">—</div>
+            </div>
+          </div>
+
+          <div class="text-xs text-[var(--muted-foreground)] leading-relaxed">
+            <strong>Constat :</strong> Même avant intérêts du report de 6 mois, la mensualité réelle dépasse largement sa facture EDF d'origine (~236 €/mois), alors que le solaire ne supprime pas la facture d'électricité (chauffage/hiver, abonnement, heures creuses). Il n'y a donc <strong>aucune économie nette</strong>, mais un appauvrissement mensuel.
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: LEGAL -->
+    <section id="tab-legal" class="tab-panel hidden space-y-4">
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-5 space-y-2 shadow-sm">
+          <div class="flex items-center justify-between">
+            <h3 class="font-semibold text-sm">1. Démarchage téléphonique illégal</h3>
+            <span class="text-xs px-2 py-0.5 rounded bg-red-500/15 text-[var(--error)]">Prouvé</span>
+          </div>
+          <p class="text-xs text-[var(--muted-foreground)] leading-relaxed">
+            Le mail d'EKO Habitations du 23/09/2025 débute par « <em>Suite à notre entretien téléphonique de ce jour</em> ». Or le démarchage téléphonique pour la rénovation énergétique et les panneaux solaires est interdit (<strong>art. L.223-1 du Code de la consommation</strong>, loi n° 2020-901).
+          </p>
+        </div>
+
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-5 space-y-2 shadow-sm">
+          <div class="flex items-center justify-between">
+            <h3 class="font-semibold text-sm">2. Pratique commerciale trompeuse &amp; Dol</h3>
+            <span class="text-xs px-2 py-0.5 rounded bg-red-500/15 text-[var(--error)]">Fort</span>
+          </div>
+          <p class="text-xs text-[var(--muted-foreground)] leading-relaxed">
+            Présentation d'une mensualité de <strong>139 €/mois</strong> calculée sans intérêts ni assurance sur un net hypothétique, et urgence artificielle sur la TVA (« <em>fin le 15 octobre 2025</em> »). La consigne de ne pas refaire de simulation sur internet reste toutefois <em>ambiguë</em> (elle peut être justifiée comme une mesure anti-doublon de rappels) et ne doit être retenue qu'à titre secondaire.
+          </p>
+        </div>
+
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-5 space-y-2 shadow-sm">
+          <div class="flex items-center justify-between">
+            <h3 class="font-semibold text-sm">3. Abus de faiblesse / Vice du consentement</h3>
+            <span class="text-xs px-2 py-0.5 rounded bg-amber-500/15 text-[var(--warning)]">À étayer</span>
+          </div>
+          <p class="text-xs text-[var(--muted-foreground)] leading-relaxed">
+            Mme Dalery souffre de dépression et d'alcoolisme chronique (attesté par son suivi médical). Elle a envoyé des documents contradictoires en mars 2026 et signé des mandats fiscaux complexes (micro-BIC, RSI TVA) sans en comprendre la portée. (<strong>art. L.121-8 C. conso / art. 223-15-2 C. pénal</strong>).
+          </p>
+        </div>
+
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-5 space-y-2 shadow-sm">
+          <div class="flex items-center justify-between">
+            <h3 class="font-semibold text-sm">4. Interdépendance du crédit affecté COFIDIS</h3>
+            <span class="text-xs px-2 py-0.5 rounded bg-blue-500/15 text-[var(--primary)]">Levier clé</span>
+          </div>
+          <p class="text-xs text-[var(--muted-foreground)] leading-relaxed">
+            Selon l'<strong>art. L.312-55 du Code de la consommation</strong>, la résolution ou l'annulation judiciaire du contrat principal (EKO Habitations) entraîne de plein droit l'annulation du crédit affecté (COFIDIS), et Cofidis peut être privée de son droit à restitution du capital si elle a débloqué les fonds sans vérifier la régularité du bon de commande.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 5: ACTIONS & MISSING DOCS -->
+    <section id="tab-actions" class="tab-panel hidden space-y-5">
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-5 space-y-3 shadow-sm">
+          <h2 class="text-base font-semibold">Pièces manquantes critiques à récupérer</h2>
+          <p class="text-xs text-[var(--muted-foreground)]">Indispensables avant toute mise en demeure ou saisine d'un avocat :</p>
+          <div class="space-y-2 text-xs sm:text-sm" id="checklist-docs">
+            <label class="flex items-start gap-2.5 p-2.5 rounded-lg bg-[var(--content)] border border-[var(--border)] cursor-pointer">
+              <input type="checkbox" class="mt-0.5 accent-[var(--primary)]" />
+              <span><strong>Bon de commande / Devis signé</strong> avec EKO HABITATIONS (vérifier mentions obligatoires, bordereau de rétractation, détail matériel).</span>
+            </label>
+            <label class="flex items-start gap-2.5 p-2.5 rounded-lg bg-[var(--content)] border border-[var(--border)] cursor-pointer">
+              <input type="checkbox" class="mt-0.5 accent-[var(--primary)]" />
+              <span><strong>Contrat de crédit complet COFIDIS</strong> (offre préalable, TAEG, tableau d'amortissement, date exacte de signature).</span>
+            </label>
+            <label class="flex items-start gap-2.5 p-2.5 rounded-lg bg-[var(--content)] border border-[var(--border)] cursor-pointer">
+              <input type="checkbox" class="mt-0.5 accent-[var(--primary)]" />
+              <span><strong>Facture acquittée</strong> EKO Habitations + <strong>PV de réception / attestation de fin de travaux</strong>.</span>
+            </label>
+            <label class="flex items-start gap-2.5 p-2.5 rounded-lg bg-[var(--content)] border border-[var(--border)] cursor-pointer">
+              <input type="checkbox" class="mt-0.5 accent-[var(--primary)]" />
+              <span><strong>Relevés bancaires</strong> depuis nov. 2025 (date de début des prélèvements Cofidis après les 6 mois de report).</span>
+            </label>
+            <label class="flex items-start gap-2.5 p-2.5 rounded-lg bg-[var(--content)] border border-[var(--border)] cursor-pointer">
+              <input type="checkbox" class="mt-0.5 accent-[var(--primary)]" />
+              <span><strong>Factures / consommations EDF &amp; production Horus Pro</strong> (compte EDF / Enedis + 1 an complet de production depuis le 18/11/2025 + mail de signature Saygo <code>noreply@saygo.fr</code> du 23/12/2025).</span>
+            </label>
+            <label class="flex items-start gap-2.5 p-2.5 rounded-lg bg-[var(--content)] border border-[var(--border)] cursor-pointer">
+              <input type="checkbox" class="mt-0.5 accent-[var(--primary)]" />
+              <span><strong>Avis d'imposition &amp; justificatifs de revenus</strong> (pour vérifier si Cofidis a respecté son devoir de vérification de solvabilité — art. L.312-16 C. conso, prêt de 15 ans de 63 à 78 ans).</span>
+            </label>
+            <label class="flex items-start gap-2.5 p-2.5 rounded-lg bg-[var(--content)] border border-[var(--border)] cursor-pointer">
+              <input type="checkbox" class="mt-0.5 accent-[var(--primary)]" />
+              <span><strong>Situation fiscale (impots.gouv.fr / annuaire-entreprises)</strong> : vérifier si un SIREN a été créé par VDE², si la TVA (5 150 €) a été récupérée et s'il n'y a aucune déclaration en retard.</span>
+            </label>
+            <label class="flex items-start gap-2.5 p-2.5 rounded-lg bg-[var(--content)] border border-[var(--border)] cursor-pointer">
+              <input type="checkbox" class="mt-0.5 accent-[var(--primary)]" />
+              <span><strong>Photos du matériel posé + Déclaration mairie &amp; CONSUEL</strong> : compter les panneaux (18 ?), relever les onduleurs et vérifier la présence/capacité de la batterie (4 kW vs 6 kW).</span>
+            </label>
+            <label class="flex items-start gap-2.5 p-2.5 rounded-lg bg-[var(--content)] border border-[var(--border)] cursor-pointer">
+              <input type="checkbox" class="mt-0.5 accent-[var(--primary)]" />
+              <span><strong>Relevés d'appels téléphoniques (sept. 2025) &amp; témoignage</strong> de <code>patrick.bouclon@sfr.fr</code> (attestation Cerfa n° 11527 sur le mail transféré le 24/09/2025).</span>
+            </label>
+            <label class="flex items-start gap-2.5 p-2.5 rounded-lg bg-[var(--content)] border border-[var(--border)] cursor-pointer">
+              <input type="checkbox" class="mt-0.5 accent-[var(--primary)]" />
+              <span><strong>Certificats médicaux</strong> attestant l'état dépressif et la vulnérabilité à l'époque des faits (sept–nov 2025).</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-5 space-y-3 shadow-sm">
+          <h2 class="text-base font-semibold">Plan d'action recommandé</h2>
+          <ol class="space-y-2.5 text-xs sm:text-sm list-decimal list-inside text-[var(--foreground)]">
+            <li class="p-2.5 rounded-lg bg-[var(--content)] border border-[var(--border)]">
+              <strong>Sécuriser les accès &amp; récupérer les contrats :</strong> demander à COFIDIS (espace client ID <code>407221639</code>) et EKO Habitations la copie intégrale des contrats signés et de l'attestation de livraison.
+            </li>
+            <li class="p-2.5 rounded-lg bg-[var(--content)] border border-[var(--border)]">
+              <strong>Stopper toute démarche fiscale précipitée avec VDE² :</strong> vérifier si un numéro SIREN a déjà été créé à son nom et faire le point avec un avocat/comptable (attention à la clause permettant à VDE² de réclamer ses honoraires au particulier).
+            </li>
+            <li class="p-2.5 rounded-lg bg-[var(--content)] border border-[var(--border)]">
+              <strong>Vérifier le matériel réellement posé :</strong> photographier l'installation (nombre de panneaux, présence effective de la batterie 4 kW ou 6 kW, onduleurs, application Horus).
+            </li>
+            <li class="p-2.5 rounded-lg bg-[var(--content)] border border-[var(--border)]">
+              <strong>Signaler &amp; consulter :</strong> déposer un signalement sur <strong>SignalConso (DGCCRF)</strong>, et consulter un <strong>avocat spécialisé en litiges photovoltaïques / droit de la consommation</strong> (ou protection juridique de son assurance habitation) pour assignation en nullité.
+            </li>
+          </ol>
+        </div>
+      </div>
+    </section>
+
+  </div>
+
+  <script>
+    const tabBtns = document.querySelectorAll('.tab-btn');
+    const tabPanels = document.querySelectorAll('.tab-panel');
+    tabBtns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        const target = btn.dataset.tab;
+        tabBtns.forEach(b => b.setAttribute('aria-selected', b === btn ? 'true' : 'false'));
+        tabPanels.forEach(p => p.classList.toggle('hidden', p.id !== 'tab-' + target));
+      });
+    });
+
+    const filterBtns = document.querySelectorAll('.tl-filter');
+    const tlItems = document.querySelectorAll('.tl-item');
+    filterBtns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        const f = btn.dataset.filter;
+        filterBtns.forEach(b => {
+          const active = b === btn;
+          b.className = active
+            ? 'tl-filter px-2.5 py-1 rounded-md bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer'
+            : 'tl-filter px-2.5 py-1 rounded-md bg-[var(--content)] border border-[var(--border)] cursor-pointer';
+        });
+        tlItems.forEach(item => {
+          item.classList.toggle('hidden', f !== 'all' && item.dataset.cat !== f);
+        });
+      });
+    });
+
+    const slider = document.getElementById('rate-slider');
+    const rateLabel = document.getElementById('rate-label');
+    const simLoan = document.getElementById('sim-loan');
+    const simTotalMonth = document.getElementById('sim-total-month');
+    const simTotal15y = document.getElementById('sim-total-15y');
+
+    function updateSim() {
+      const annualRate = parseFloat(slider.value);
+      rateLabel.textContent = annualRate.toFixed(1).replace('.', ',') + ' %';
+      const P = 30900;
+      const n = 180;
+      const r = (annualRate / 100) / 12;
+      const monthlyLoan = P * (r * Math.pow(1 + r, n)) / (Math.pow(1 + r, n) - 1);
+      const insurance = 30900 * 0.0021;
+      const totalMonth = monthlyLoan + insurance;
+      const total15y = totalMonth * n;
+
+      const fmt = v => v.toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
+      simLoan.textContent = fmt(monthlyLoan);
+      simTotalMonth.textContent = fmt(totalMonth);
+      simTotal15y.textContent = Math.round(total15y).toLocaleString('fr-FR') + ' €';
+    }
+    slider.addEventListener('input', updateSim);
+    updateSim();
+  </script>
+</body>
+</html>

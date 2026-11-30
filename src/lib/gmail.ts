@@ -2939,6 +2939,53 @@ export async function listFolders(): Promise<GmailFolder[]> {
     return folders;
 }
 
+export interface GmailFolderMessageSummary extends GmailMessageSummary {
+    attachments: GmailPartInfo[];
+}
+
+/** Liste les messages d'un dossier/libellé Gmail donné (du plus récent au plus ancien). */
+export async function listFolderMessages(
+    folderPath: string,
+    limit = 150
+): Promise<{ messages: GmailFolderMessageSummary[]; total: number }> {
+    if (!isGmailConfigured()) {
+        throw new Error("Gmail n'est pas configuré.");
+    }
+    const target = folderPath.trim();
+    if (!target) {
+        throw new Error("Nom de dossier Gmail manquant.");
+    }
+
+    return withPooledImap(async (client) => {
+        const lock = await client.getMailboxLock(target, { readOnly: true });
+        try {
+            const mailbox = client.mailbox;
+            const exists = mailbox && typeof mailbox === "object" ? mailbox.exists : 0;
+            if (exists === 0) return { messages: [], total: 0 };
+
+            const start = Math.max(1, exists - limit + 1);
+            const messages: GmailFolderMessageSummary[] = [];
+            for await (const message of client.fetch(`${start}:*`, {
+                envelope: true,
+                internalDate: true,
+                flags: true,
+                headers: HEADERS_TO_FETCH,
+                bodyStructure: true,
+            })) {
+                const summary = toSummary(message);
+                const attachments = collectParts(message.bodyStructure).filter(
+                    (p) => !p.inline
+                );
+                messages.push({ ...summary, attachments });
+            }
+            messages.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+            return { messages, total: exists };
+        } finally {
+            lock.release();
+        }
+    });
+}
+
 /** Déplace un message vers un dossier/libellé Gmail (ou vers les archives). */
 export async function moveMessage(
     uid: number,
@@ -3038,7 +3085,8 @@ export async function markMessageAnswered(uid: number): Promise<boolean> {
 /** Télécharge une partie IMAP (image, PDF…) pour affichage ou téléchargement. */
 export async function downloadPart(
     uid: number,
-    part: string
+    part: string,
+    folder = "INBOX"
 ): Promise<{ buffer: Buffer; contentType: string; filename: string }> {
     if (!isGmailConfigured()) throw new Error("Gmail n'est pas configuré.");
     if (!Number.isInteger(uid) || uid <= 0) throw new Error("Identifiant de message invalide.");
@@ -3050,7 +3098,7 @@ export async function downloadPart(
 
     let lock: { release: () => void } | null = null;
     try {
-        lock = await client.getMailboxLock("INBOX", { readOnly: true });
+        lock = await client.getMailboxLock(folder.trim() || "INBOX", { readOnly: true });
 
         const message = await client.fetchOne(
             String(uid),

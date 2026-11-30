@@ -25,7 +25,7 @@ export async function POST(request: Request) {
     if (body.action === "parse_pantry") {
       const text = (body.text ?? "").trim();
       if (!text) {
-        return NextResponse.json({ error: "Décrivez ce que vous avez dans votre frigo." }, { status: 400 });
+        return NextResponse.json({ error: "Décris ce que tu as dans ton frigo." }, { status: 400 });
       }
 
       const { data, model } = await callDeepSeekJson<{
@@ -82,7 +82,7 @@ Réponds uniquement en JSON :
     const pantry = body.pantry ?? [];
     if (pantry.length === 0) {
       return NextResponse.json(
-        { error: "Ajoutez au moins un aliment dans votre frigo pour générer des recettes." },
+        { error: "Ajoute au moins un aliment dans ton frigo pour générer des recettes." },
         { status: 400 }
       );
     }

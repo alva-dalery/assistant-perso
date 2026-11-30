@@ -1,8 +1,7 @@
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   Brain,
   Activity,
-  Heart,
   Moon,
   Pill,
   Sparkles,
@@ -10,15 +9,19 @@ import {
   Play,
   Pause,
   RotateCcw,
-  Zap,
   Edit3,
   Plus,
   Trash2,
   Loader2,
   Send,
   AlertCircle,
+  RefreshCw,
+  Flame,
+  Footprints,
 } from "lucide-react";
 import { aiPost } from "@/lib/aiClient";
+import { buildHealthPatch, getWithingsHeaders } from "@/lib/healthSync";
+import { HealthSyncPanel } from "@/components/HealthSyncPanel";
 import type { HealthData, UserProfile } from "@/types";
 
 interface SanteModuleProps {
@@ -87,8 +90,16 @@ export const SanteModule: React.FC<SanteModuleProps> = ({
   const [timerActive, setTimerActive] = useState(false);
   const [seconds, setSeconds] = useState(15 * 60);
 
-  // Édition biomarqueurs
+  // Édition biomarqueurs & Sync Apple Santé / Withings
   const [editingBio, setEditingBio] = useState(false);
+  const [showSyncPanel, setShowSyncPanel] = useState(() => {
+    if (typeof window === "undefined") return false;
+    const params = new URLSearchParams(window.location.search);
+    return params.has("withings") || params.has("withings_error");
+  });
+  const [withingsConnected, setWithingsConnected] = useState(false);
+  const [quickSyncing, setQuickSyncing] = useState(false);
+  const [quickSyncError, setQuickSyncError] = useState<string | null>(null);
   const [bioForm, setBioForm] = useState({
     sleepScore: health.sleepScore,
     sleepHours: health.sleepHours,
@@ -119,6 +130,94 @@ export const SanteModule: React.FC<SanteModuleProps> = ({
       steps: health.steps,
     });
   }, [health]);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/health/withings/status", {
+      cache: "no-store",
+      credentials: "same-origin",
+      headers: getWithingsHeaders(),
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: { connected?: boolean } | null) => {
+        if (active && d?.connected) setWithingsConnected(true);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [showSyncPanel]);
+
+  const syncInFlightRef = useRef(false);
+  const autoSyncedOnMountRef = useRef(false);
+
+  const performWithingsSync = useCallback(async () => {
+    if (syncInFlightRef.current) return;
+    syncInFlightRef.current = true;
+    setQuickSyncing(true);
+    setQuickSyncError(null);
+    try {
+      const res = await fetch("/api/health/withings/sync", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: getWithingsHeaders(),
+      });
+      const data = (await res.json()) as {
+        error?: string;
+        metrics?: {
+          sleepScore?: number;
+          sleepHours?: number;
+          restingHr?: number;
+          steps?: number;
+          weightKg?: number;
+          withingsDetails?: HealthData["withingsDetails"];
+        };
+      };
+      if (!res.ok || !data.metrics) {
+        if (res.status === 401) setWithingsConnected(false);
+        throw new Error(data.error || "Synchronisation Withings impossible.");
+      }
+      onUpdateBiomarkers(
+        buildHealthPatch(
+          { ...data.metrics, summary: "" },
+          health.syncSource === "apple_health" ? "mixed" : "withings"
+        )
+      );
+    } catch (err) {
+      setQuickSyncError(
+        err instanceof Error ? err.message : "Erreur de synchronisation Withings."
+      );
+    } finally {
+      syncInFlightRef.current = false;
+      setQuickSyncing(false);
+    }
+  }, [health.syncSource, onUpdateBiomarkers]);
+
+  const handleQuickWithingsSync = async () => {
+    if (!withingsConnected) {
+      setShowSyncPanel(true);
+      return;
+    }
+    await performWithingsSync();
+  };
+
+  // Synchro automatique à l'ouverture (si > 5 min) + toutes les 15 min
+  useEffect(() => {
+    if (!withingsConnected) return;
+
+    if (!autoSyncedOnMountRef.current) {
+      autoSyncedOnMountRef.current = true;
+      const lastMs = health.lastSyncedAt ? new Date(health.lastSyncedAt).getTime() : 0;
+      if (!lastMs || Date.now() - lastMs > 5 * 60_000) {
+        void performWithingsSync();
+      }
+    }
+
+    const interval = setInterval(() => {
+      void performWithingsSync();
+    }, 15 * 60_000);
+    return () => clearInterval(interval);
+  }, [withingsConnected, health.lastSyncedAt, performWithingsSync]);
 
   const playEndChime = () => {
     try {
@@ -177,6 +276,8 @@ export const SanteModule: React.FC<SanteModuleProps> = ({
       restingHr: Math.max(30, Math.min(200, Number(bioForm.restingHr) || 60)),
       hrv: Math.max(5, Math.min(250, Number(bioForm.hrv) || 50)),
       steps: Math.max(0, Number(bioForm.steps) || 0),
+      syncSource: "manual",
+      lastSyncedAt: new Date().toISOString(),
     });
     setEditingBio(false);
   };
@@ -220,6 +321,30 @@ export const SanteModule: React.FC<SanteModuleProps> = ({
   const secsDisplay = seconds % 60;
   const activeFallbackAdvice = currentMood ? STATIC_MOOD_GUIDANCE[currentMood] : null;
   const displayedAdvice = aiAdvice || activeFallbackAdvice;
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNowMs(Date.now()), 30_000);
+    return () => clearInterval(t);
+  }, []);
+
+  const syncLabel =
+    health.syncSource === "withings"
+      ? "Sync Withings"
+      : health.syncSource === "apple_health"
+        ? "Sync Apple Santé"
+        : health.syncSource === "mixed"
+          ? "Withings + Apple Santé"
+          : "Saisie locale";
+  const lastSyncRelative = (() => {
+    if (!health.lastSyncedAt) return null;
+    const diffMs = Math.max(0, nowMs - new Date(health.lastSyncedAt).getTime());
+    const diffMin = Math.floor(diffMs / 60_000);
+    if (diffMin < 60) return `il y a ${diffMin} min.`;
+    const diffHours = Math.floor(diffMin / 60);
+    if (diffHours < 24) return `il y a ${diffHours} h`;
+    const diffDays = Math.floor(diffHours / 24);
+    return `il y a ${diffDays} j`;
+  })();
 
   return (
     <div className="space-y-6">
@@ -231,18 +356,85 @@ export const SanteModule: React.FC<SanteModuleProps> = ({
             <span>Santé</span>
           </h3>
           <p className="text-xs text-slate-500 mt-1">
-            Suivi manuel biomarqueurs • Compléments ciblés • Coach émotionnel DeepSeek & Body Doubling
+            Sync Withings & Apple Santé • Compléments ciblés • Coach émotionnel DeepSeek & Body Doubling
           </p>
         </div>
 
-        <button
-          onClick={() => setEditingBio((v) => !v)}
-          className="flex items-center gap-2 px-4 py-2 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs shadow-sm transition-all"
-        >
-          <Edit3 className="h-3.5 w-3.5" />
-          <span>{editingBio ? "Fermer l'édition" : "Mettre à jour mes mesures"}</span>
-        </button>
+        <div className="flex items-start gap-2 flex-wrap">
+          <div className="flex flex-col items-center">
+            <button
+              type="button"
+              onClick={() => void handleQuickWithingsSync()}
+              disabled={quickSyncing}
+              className="flex items-center gap-2 px-4 py-2 rounded-2xl bg-sky-600 hover:bg-sky-700 text-white font-bold text-xs shadow-sm transition-all disabled:opacity-60"
+            >
+              {quickSyncing ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <RefreshCw className="h-3.5 w-3.5" />
+              )}
+              <span>
+                {quickSyncing
+                  ? "Synchronisation..."
+                  : withingsConnected
+                    ? "Synchroniser Withings"
+                    : "Connecter Withings"}
+              </span>
+            </button>
+            {lastSyncRelative && (
+              <span className="text-[10px] text-emerald-700 font-semibold mt-1">
+                {lastSyncRelative}
+              </span>
+            )}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setShowSyncPanel((v) => !v)}
+            className={`flex items-center gap-2 px-4 py-2 rounded-2xl font-bold text-xs shadow-sm transition-all border ${
+              showSyncPanel
+                ? "bg-rose-50 text-rose-900 border-rose-300"
+                : "bg-white hover:bg-slate-50 text-slate-800 border-slate-200"
+            }`}
+          >
+            <Activity className="h-3.5 w-3.5 text-rose-500" />
+            <span>{showSyncPanel ? "Masquer config" : "Config & Apple Santé"}</span>
+          </button>
+
+          <button
+            onClick={() => setEditingBio((v) => !v)}
+            className="flex items-center gap-2 px-4 py-2 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs shadow-sm transition-all"
+          >
+            <Edit3 className="h-3.5 w-3.5" />
+            <span>{editingBio ? "Fermer l'édition" : "Mesures manuelles"}</span>
+          </button>
+        </div>
       </div>
+
+      {quickSyncError && (
+        <div className="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <AlertCircle className="h-4 w-4 text-amber-600 shrink-0" />
+            <span>{quickSyncError}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setShowSyncPanel(true)}
+            className="text-xs font-bold underline shrink-0"
+          >
+            Ouvrir la config
+          </button>
+        </div>
+      )}
+
+      {/* Sync Apple Santé & Withings */}
+      {showSyncPanel && (
+        <HealthSyncPanel
+          health={health}
+          onUpdateBiomarkers={onUpdateBiomarkers}
+          onClose={() => setShowSyncPanel(false)}
+        />
+      )}
 
       {/* Biomarkers edit form */}
       {editingBio && (
@@ -332,46 +524,428 @@ export const SanteModule: React.FC<SanteModuleProps> = ({
         </form>
       )}
 
-      {/* Biomarkers Grid */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-        <div className="p-5 rounded-3xl bg-white border border-slate-200/70 shadow-sm space-y-1">
-          <div className="flex items-center gap-1.5 text-xs text-slate-400 font-medium">
-            <Moon className="h-4 w-4 text-indigo-500" />
-            <span>Sommeil</span>
-          </div>
-          <p className="text-2xl font-extrabold text-slate-900 font-mono">{health.sleepScore}/100</p>
-          <p className="text-[11px] text-teal-600 font-bold">{health.sleepHours}h de repos</p>
-        </div>
+      {/* Biomarkers Grid — Vue façon Withings */}
+      {(() => {
+        const wd = health.withingsDetails;
+        const sleepWholeHours = Math.floor(health.sleepHours);
+        const sleepRemMin = Math.round((health.sleepHours - sleepWholeHours) * 60);
+        const sleepLabel = `${sleepWholeHours}h ${String(sleepRemMin).padStart(2, "0")}`;
 
-        <div className="p-5 rounded-3xl bg-white border border-slate-200/70 shadow-sm space-y-1">
-          <div className="flex items-center gap-1.5 text-xs text-slate-400 font-medium">
-            <Heart className="h-4 w-4 text-rose-500" />
-            <span>Pouls au repos</span>
-          </div>
-          <p className="text-2xl font-extrabold text-slate-900 font-mono">{health.restingHr} bpm</p>
-          <p className="text-[11px] text-slate-500">Saisie locale</p>
-        </div>
+        const deep = wd?.deepSleepMin ?? 0;
+        const rem = wd?.remSleepMin ?? 0;
+        const light = wd?.lightSleepMin ?? 0;
+        const awake = wd?.awakeSleepMin ?? 0;
+        const totalPhases = deep + rem + light + awake;
 
-        <div className="p-5 rounded-3xl bg-white border border-slate-200/70 shadow-sm space-y-1">
-          <div className="flex items-center gap-1.5 text-xs text-slate-400 font-medium">
-            <Activity className="h-4 w-4 text-sky-500" />
-            <span>VFC (Variabilité)</span>
-          </div>
-          <p className="text-2xl font-extrabold text-slate-900 font-mono">{health.hrv} ms</p>
-          <p className="text-[11px] text-sky-600 font-bold">Indicateur récupération</p>
-        </div>
+        const stepsGoal = 10000;
+        const stepsPct = Math.min(100, Math.round((health.steps / stepsGoal) * 100));
+        const history7d = wd?.history7d ?? [];
+        const maxSteps7d = Math.max(stepsGoal, ...history7d.map((d) => d.steps ?? 0), 1);
 
-        <div className="p-5 rounded-3xl bg-white border border-slate-200/70 shadow-sm space-y-1">
-          <div className="flex items-center gap-1.5 text-xs text-slate-400 font-medium">
-            <Zap className="h-4 w-4 text-amber-500" />
-            <span>Activité du jour</span>
+        const sleepScoreColor =
+          health.sleepScore >= 80
+            ? "text-emerald-600 border-emerald-500 bg-emerald-50"
+            : health.sleepScore >= 60
+              ? "text-amber-600 border-amber-400 bg-amber-50"
+              : "text-rose-600 border-rose-400 bg-rose-50";
+
+        const timeline = wd?.sleepTimeline ?? [];
+        const nightStart = timeline.length > 0 ? timeline[0].start : 0;
+        const nightEnd = timeline.length > 0 ? timeline[timeline.length - 1].end : 0;
+        const nightSpan = Math.max(1, nightEnd - nightStart);
+        const fmtTime = (epochSec: number) =>
+          new Date(epochSec * 1000).toLocaleTimeString("fr-FR", {
+            hour: "2-digit",
+            minute: "2-digit",
+          });
+
+        return (
+          <div className="space-y-4">
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+              {/* Carte Sommeil (façon Withings) */}
+              <div className="p-5 rounded-3xl bg-white border border-slate-200/80 shadow-sm space-y-4">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2 text-xs font-bold text-slate-700 uppercase tracking-wider">
+                    <Moon className="h-4 w-4 text-indigo-500" />
+                    <span>Sommeil</span>
+                  </div>
+                  <span className="text-[10px] font-semibold text-slate-400">{syncLabel}</span>
+                </div>
+
+                <div className="flex items-center justify-between gap-4">
+                  <div>
+                    <p className="text-3xl font-extrabold text-slate-900 font-mono">{sleepLabel}</p>
+                    <p className="text-xs text-slate-500 mt-0.5">
+                      {wd?.sleepEfficiency
+                        ? `Efficacité ${wd.sleepEfficiency}%`
+                        : "Durée de la dernière nuit"}
+                    </p>
+                  </div>
+                  <div
+                    className={`h-16 w-16 rounded-full border-4 flex flex-col items-center justify-center shrink-0 ${sleepScoreColor}`}
+                  >
+                    <span className="text-lg font-extrabold font-mono leading-none">
+                      {health.sleepScore}
+                    </span>
+                    <span className="text-[9px] font-bold uppercase opacity-80">/100</span>
+                  </div>
+                </div>
+
+                {totalPhases > 0 && (
+                  <div className="space-y-2 pt-1">
+                    <div className="h-2.5 w-full rounded-full overflow-hidden flex bg-slate-100">
+                      {deep > 0 && (
+                        <div
+                          style={{ width: `${(deep / totalPhases) * 100}%` }}
+                          className="bg-indigo-700"
+                          title={`Profond : ${deep} min`}
+                        />
+                      )}
+                      {rem > 0 && (
+                        <div
+                          style={{ width: `${(rem / totalPhases) * 100}%` }}
+                          className="bg-sky-500"
+                          title={`REM : ${rem} min`}
+                        />
+                      )}
+                      {light > 0 && (
+                        <div
+                          style={{ width: `${(light / totalPhases) * 100}%` }}
+                          className="bg-indigo-300"
+                          title={`Léger : ${light} min`}
+                        />
+                      )}
+                      {awake > 0 && (
+                        <div
+                          style={{ width: `${(awake / totalPhases) * 100}%` }}
+                          className="bg-amber-400"
+                          title={`Éveil : ${awake} min`}
+                        />
+                      )}
+                    </div>
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] text-slate-600 font-medium">
+                      <span className="flex items-center gap-1">
+                        <span className="h-2 w-2 rounded-full bg-indigo-700" />
+                        Profond {Math.floor(deep / 60)}h{String(deep % 60).padStart(2, "0")}
+                      </span>
+                      <span className="flex items-center gap-1">
+                        <span className="h-2 w-2 rounded-full bg-sky-500" />
+                        REM {Math.floor(rem / 60)}h{String(rem % 60).padStart(2, "0")}
+                      </span>
+                      <span className="flex items-center gap-1">
+                        <span className="h-2 w-2 rounded-full bg-indigo-300" />
+                        Léger {Math.floor(light / 60)}h{String(light % 60).padStart(2, "0")}
+                      </span>
+                      {awake > 0 && (
+                        <span className="flex items-center gap-1">
+                          <span className="h-2 w-2 rounded-full bg-amber-400" />
+                          Éveil {awake} min
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {timeline.length > 0 && (() => {
+                  const tickFractions = [0, 0.25, 0.5, 0.75, 1];
+                  const ticks = tickFractions.map((f) => ({
+                    fraction: f,
+                    label: fmtTime(nightStart + f * nightSpan),
+                  }));
+
+                  return (
+                    <div className="pt-2 border-t border-slate-100 space-y-1">
+                      <div className="flex gap-2 items-stretch">
+                        <div className="flex flex-col justify-end text-[9px] font-semibold text-slate-400 shrink-0 w-9">
+                          {/* Espace aligné avec l'étiquette Y */}
+                        </div>
+                        <div className="flex-1 flex justify-between text-[9px] font-mono font-semibold text-slate-500">
+                          {ticks.map((t) => (
+                            <span key={t.fraction}>{t.label}</span>
+                          ))}
+                        </div>
+                      </div>
+                      <div className="flex gap-2 items-stretch">
+                        <div className="flex flex-col justify-between text-[9px] font-semibold text-slate-400 py-0.5 shrink-0 w-9">
+                          <span>Éveil</span>
+                          <span>REM</span>
+                          <span>Léger</span>
+                          <span>Profond</span>
+                        </div>
+                        <svg
+                          viewBox="0 0 400 72"
+                          preserveAspectRatio="none"
+                          className="w-full h-[72px] rounded-xl bg-slate-50 border border-slate-100"
+                        >
+                          {[18, 36, 54].map((y) => (
+                            <line
+                              key={y}
+                              x1={0}
+                              y1={y}
+                              x2={400}
+                              y2={y}
+                              stroke="#e2e8f0"
+                              strokeWidth="0.7"
+                              strokeDasharray="3 3"
+                            />
+                          ))}
+                          {[100, 200, 300].map((x) => (
+                            <line
+                              key={x}
+                              x1={x}
+                              y1={0}
+                              x2={x}
+                              y2={72}
+                              stroke="#e2e8f0"
+                              strokeWidth="0.7"
+                              strokeDasharray="3 3"
+                            />
+                          ))}
+                          {timeline.map((seg, idx) => {
+                            const x = ((seg.start - nightStart) / nightSpan) * 400;
+                            const w = Math.max(1.5, ((seg.end - seg.start) / nightSpan) * 400);
+                            // Lignes Y : 0=Éveil (row 0), 3=REM (row 1), 1=Léger (row 2), 2=Profond (row 3)
+                            const rowMap: Record<number, { y: number; color: string; label: string }> = {
+                              0: { y: 4, color: "#fbbf24", label: "Éveil" },
+                              3: { y: 22, color: "#0ea5e9", label: "REM" },
+                              1: { y: 40, color: "#a5b4fc", label: "Léger" },
+                              2: { y: 58, color: "#4338ca", label: "Profond" },
+                            };
+                            const cfg = rowMap[seg.state] ?? rowMap[1];
+                            const mins = Math.round((seg.end - seg.start) / 60);
+                            return (
+                              <rect
+                                key={`${seg.start}-${idx}`}
+                                x={x}
+                                y={cfg.y}
+                                width={w}
+                                height={12}
+                                rx={2}
+                                fill={cfg.color}
+                              >
+                                <title>
+                                  {cfg.label} • {fmtTime(seg.start)}–{fmtTime(seg.end)} ({mins} min)
+                                </title>
+                              </rect>
+                            );
+                          })}
+                        </svg>
+                      </div>
+                    </div>
+                  );
+                })()}
+              </div>
+
+              {/* Carte Pas du jour (façon Withings) */}
+              <div className="p-5 rounded-3xl bg-white border border-slate-200/80 shadow-sm space-y-4">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2 text-xs font-bold text-slate-700 uppercase tracking-wider">
+                    <Footprints className="h-4 w-4 text-indigo-500" />
+                    <span>Pas du jour</span>
+                  </div>
+                  <span className="text-[10px] font-semibold text-slate-400">{syncLabel}</span>
+                </div>
+
+                {(() => {
+                  const radius = 44;
+                  const circumference = 2 * Math.PI * radius;
+                  const dashOffset = circumference * (1 - stepsPct / 100);
+                  const arcColor = stepsPct >= 100 ? "#10b981" : "#818cf8";
+                  return (
+                    <div className="flex items-center justify-between gap-4">
+                      <div className="space-y-1.5">
+                        <p className="text-3xl font-extrabold text-slate-900 font-mono">
+                          {health.steps.toLocaleString("fr-FR")}
+                        </p>
+                        <p className="text-xs text-slate-500">pas aujourd&apos;hui</p>
+                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-600 pt-1">
+                          {wd?.distanceKm !== undefined && (
+                            <span>
+                              <strong className="text-slate-900 font-mono">{wd.distanceKm}</strong> km
+                            </span>
+                          )}
+                          {wd?.calories !== undefined && (
+                            <span className="flex items-center gap-1">
+                              <Flame className="h-3.5 w-3.5 text-amber-500" />
+                              <strong className="text-slate-900 font-mono">{wd.calories}</strong> kcal
+                            </span>
+                          )}
+                          {wd?.activeMinutes !== undefined && (
+                            <span>
+                              <strong className="text-slate-900 font-mono">{wd.activeMinutes}</strong> min
+                            </span>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Jauge circulaire façon Withings */}
+                      <div className="relative h-28 w-28 shrink-0 flex items-center justify-center">
+                        <svg viewBox="0 0 100 100" className="h-full w-full -rotate-90">
+                          <circle
+                            cx={50}
+                            cy={50}
+                            r={radius}
+                            fill="none"
+                            stroke="#e2e8f0"
+                            strokeWidth="2"
+                          />
+                          {stepsPct > 0 && (
+                            <circle
+                              cx={50}
+                              cy={50}
+                              r={radius}
+                              fill="none"
+                              stroke={arcColor}
+                              strokeWidth="6.5"
+                              strokeLinecap="round"
+                              strokeDasharray={circumference}
+                              strokeDashoffset={dashOffset}
+                            />
+                          )}
+                        </svg>
+                        <div className="absolute inset-0 flex flex-col items-center justify-center">
+                          <span className="text-xl font-extrabold text-slate-900 font-mono leading-none">
+                            {stepsPct}%
+                          </span>
+                          <span className="text-[11px] font-semibold text-slate-400 font-mono mt-1">
+                            10 000
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })()}
+
+                {history7d.length > 0 && (
+                  <div className="pt-2 border-t border-slate-100 space-y-1.5">
+                    <div className="flex items-center justify-between text-[10px] font-semibold text-slate-400">
+                      <span>7 derniers jours</span>
+                      <span className="font-mono">Objectif 10 000 pas</span>
+                    </div>
+                    <div className="flex gap-2 items-stretch">
+                      <div className="flex flex-col justify-between text-[9px] font-mono text-slate-400 pb-4 shrink-0">
+                        <span>10k</span>
+                        <span>5k</span>
+                        <span>0</span>
+                      </div>
+                      <div className="relative flex-1 flex items-end gap-1.5 h-20 pb-4">
+                        {/* Lignes repères 10k et 5k */}
+                        <div className="pointer-events-none absolute inset-x-0 top-0 bottom-4 flex flex-col justify-between">
+                          <div className="border-t border-dashed border-slate-200 w-full" />
+                          <div className="border-t border-dashed border-slate-200/80 w-full" />
+                          <div className="border-t border-slate-200 w-full" />
+                        </div>
+                        {history7d.map((day) => {
+                          const s = day.steps ?? 0;
+                          const hPct = Math.min(100, Math.max(4, Math.round((s / stepsGoal) * 100)));
+                          const dayLabel = day.date.slice(8, 10);
+                          return (
+                            <div
+                              key={day.date}
+                              className="relative z-10 flex-1 flex flex-col items-center h-full justify-end"
+                              title={`${day.date} : ${s.toLocaleString("fr-FR")} pas`}
+                            >
+                              <div
+                                style={{ height: `${hPct}%` }}
+                                className={`w-full max-w-[24px] rounded-t-md ${
+                                  s >= stepsGoal ? "bg-emerald-500" : "bg-indigo-400/85"
+                                }`}
+                              />
+                              <span className="absolute -bottom-4 text-[9px] font-mono text-slate-400">
+                                {dayLabel}
+                              </span>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Carte Activités (séances Withings) */}
+              <div className="p-5 rounded-3xl bg-white border border-slate-200/80 shadow-sm space-y-4">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2 text-xs font-bold text-slate-700 uppercase tracking-wider">
+                    <Activity className="h-4 w-4 text-emerald-600" />
+                    <span>Activités</span>
+                  </div>
+                  <span className="text-[10px] font-semibold text-slate-400">
+                    {wd?.workouts ? `${wd.workouts.length} récente(s)` : "14 derniers jours"}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-3 gap-2">
+                  <div className="p-2.5 rounded-2xl bg-slate-50 border border-slate-100">
+                    <span className="text-[10px] font-semibold text-slate-500 block">
+                      Min actives
+                    </span>
+                    <span className="text-lg font-extrabold text-slate-900 font-mono">
+                      {wd?.activeMinutes ?? 0}
+                    </span>
+                  </div>
+                  <div className="p-2.5 rounded-2xl bg-slate-50 border border-slate-100">
+                    <span className="text-[10px] font-semibold text-slate-500 block">
+                      Calories
+                    </span>
+                    <span className="text-lg font-extrabold text-slate-900 font-mono">
+                      {wd?.calories ?? 0}
+                    </span>
+                  </div>
+                  <div className="p-2.5 rounded-2xl bg-slate-50 border border-slate-100">
+                    <span className="text-[10px] font-semibold text-slate-500 block">
+                      Distance
+                    </span>
+                    <span className="text-lg font-extrabold text-slate-900 font-mono">
+                      {wd?.distanceKm ?? 0}
+                      <span className="text-[10px] font-normal ml-0.5">km</span>
+                    </span>
+                  </div>
+                </div>
+
+                {wd?.workouts && wd.workouts.length > 0 ? (
+                  <div className="space-y-2 max-h-44 overflow-y-auto pr-1">
+                    {wd.workouts.map((w) => (
+                      <div
+                        key={w.id}
+                        className="p-2.5 rounded-2xl bg-slate-50/80 border border-slate-100 flex items-center justify-between gap-2 text-xs"
+                      >
+                        <div className="min-w-0">
+                          <p className="font-bold text-slate-900 truncate">{w.categoryLabel}</p>
+                          <p className="text-[10px] text-slate-500 font-mono">
+                            {w.date.slice(8, 10)}/{w.date.slice(5, 7)} • {w.startTime}
+                          </p>
+                        </div>
+                        <div className="text-right shrink-0">
+                          <p className="font-mono font-bold text-emerald-700">
+                            {w.durationMin} min
+                          </p>
+                          <p className="text-[10px] text-slate-500 font-mono">
+                            {[
+                              w.distanceKm !== undefined ? `${w.distanceKm} km` : null,
+                              w.calories !== undefined ? `${w.calories} kcal` : null,
+                              w.hrAverage !== undefined ? `${w.hrAverage} bpm` : null,
+                            ]
+                              .filter(Boolean)
+                              .join(" · ") || "Withings"}
+                          </p>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="p-4 rounded-2xl bg-slate-50 border border-slate-100 text-center text-xs text-slate-500">
+                    Aucune séance enregistrée sur les 14 derniers jours.
+                    <span className="block text-[10px] text-slate-400 mt-1">
+                      Clique sur « Synchroniser Withings » pour actualiser.
+                    </span>
+                  </div>
+                )}
+              </div>
+            </div>
           </div>
-          <p className="text-2xl font-extrabold text-slate-900 font-mono">
-            {health.steps.toLocaleString("fr-FR")}
-          </p>
-          <p className="text-[11px] text-slate-500">pas enregistrés</p>
-        </div>
-      </div>
+        );
+      })()}
 
       {/* Mood / Emotional State Regulator + DeepSeek Coach */}
       <div className="p-6 rounded-3xl bg-white border border-slate-200/70 shadow-sm space-y-4">

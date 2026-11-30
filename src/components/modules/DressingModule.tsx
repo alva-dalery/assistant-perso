@@ -556,7 +556,7 @@ export const DressingModule: React.FC<DressingModuleProps> = ({
               <span>Morphologie : {user.morphology}</span>
             </div>
             <p className="text-xs text-slate-500 leading-relaxed">
-              Ce profil est transmis à DeepSeek lors de l'analyse de vos vêtements et de la composition de vos tenues. Modifiable dans Paramètres → Profil.
+              Ce profil est transmis à DeepSeek lors de l'analyse de tes vêtements et de la composition de tes tenues. Modifiable dans Paramètres → Profil.
             </p>
             <div className="p-3.5 rounded-2xl bg-teal-50 border border-teal-200/60 space-y-1">
               <span className="text-xs font-bold text-teal-900">✓ Coupes recommandées :</span>
@@ -574,7 +574,7 @@ export const DressingModule: React.FC<DressingModuleProps> = ({
               <span>Colorimétrie : {user.colorimetrySeason}</span>
             </div>
             <div className="p-3.5 rounded-2xl bg-amber-50 border border-amber-200/60 space-y-2">
-              <span className="text-xs font-bold text-amber-900">✓ Votre palette signature :</span>
+              <span className="text-xs font-bold text-amber-900">✓ Ton palette signature :</span>
               <div className="flex flex-wrap gap-2">
                 <span className="text-[11px] px-2.5 py-1 rounded-xl bg-amber-200/80 text-amber-900 font-bold">
                   Terracotta / Rouille
@@ -604,7 +604,7 @@ export const DressingModule: React.FC<DressingModuleProps> = ({
                 <span>Préparation de Valise Intelligente</span>
               </h4>
               <p className="text-xs text-slate-500 mt-0.5">
-                Météo en direct (Open-Meteo) + checklist générée par DeepSeek selon votre dressing.
+                Météo en direct (Open-Meteo) + checklist générée par DeepSeek selon ton dressing.
               </p>
             </div>
 

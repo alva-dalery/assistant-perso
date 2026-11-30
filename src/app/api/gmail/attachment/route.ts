@@ -19,13 +19,14 @@ export async function GET(request: Request) {
     const url = new URL(request.url);
     const uid = Number(url.searchParams.get("uid"));
     const part = url.searchParams.get("part") ?? "";
+    const folder = url.searchParams.get("folder") ?? "INBOX";
 
     if (!Number.isInteger(uid) || uid <= 0 || !/^\d+(\.\d+)*$/.test(part)) {
         return NextResponse.json({ error: "Paramètres uid/part invalides." }, { status: 400 });
     }
 
     try {
-        const { buffer, contentType, filename } = await downloadPart(uid, part);
+        const { buffer, contentType, filename } = await downloadPart(uid, part, folder);
 
         // Le type déclaré par le client n'est accepté que s'il est sûr : les images
         // et PDF s'affichent, tout le reste est forcé en téléchargement.

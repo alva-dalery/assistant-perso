@@ -92,7 +92,7 @@ export const HistoriqueModule: React.FC<HistoriqueModuleProps> = ({
             Historique des commandes
           </h1>
           <p className="text-xs md:text-sm text-slate-300 max-w-xl">
-            Retrouvez vos dernières actions (ajouts, suppressions, modifications, Brain Dump) et
+            Retrouvez tes dernières actions (ajouts, suppressions, modifications, Brain Dump) et
             annulez n&apos;importe quelle manipulation en un clic.
           </p>
         </div>
@@ -195,7 +195,7 @@ export const HistoriqueModule: React.FC<HistoriqueModuleProps> = ({
           <p className="text-xs text-slate-500 max-w-md mx-auto">
             {entries.length === 0
               ? "Dès que vous ajoutez un rappel, modifiez un projet, cochez un article ou utilisez le Brain Dump, la manipulation apparaît ici."
-              : "Essayez de réinitialiser la recherche ou de sélectionner « Toutes »."}
+              : "Essaie de réinitialiser la recherche ou de sélectionner « Toutes »."}
           </p>
         </div>
       ) : (

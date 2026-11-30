@@ -247,7 +247,7 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
           </div>
           <h3 className="text-2xl font-extrabold text-slate-900">Super travail !</h3>
           <p className="text-xs text-slate-500">
-            Micro-action validée et enregistrée dans votre espace.
+            Micro-action validée et enregistrée dans ton espace.
           </p>
         </div>
       ) : currentAction ? (
@@ -316,7 +316,7 @@ export const FocusModeView: React.FC<FocusModeViewProps> = ({
             Toutes les micro-actions sont terminées !
           </h3>
           <p className="text-xs text-slate-500 max-w-sm mx-auto">
-            Bravo, vos priorités du moment sont accomplies sans surcharge mentale.
+            Bravo, tes priorités du moment sont accomplies sans surcharge mentale.
           </p>
           <div className="flex items-center justify-center gap-3">
             {skippedIds.length > 0 && (

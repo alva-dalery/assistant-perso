@@ -22,7 +22,7 @@ export const EmailsModule: React.FC<EmailsModuleProps> = ({
             <span>Secrétariat</span>
           </h3>
           <p className="text-xs text-slate-500 mt-1">
-            Boîte Gmail en direct · rédaction DeepSeek dans votre style · aucune réponse envoyée sans votre validation.
+            Boîte Gmail en direct · rédaction DeepSeek dans ton style · aucune réponse envoyée sans ton validation.
           </p>
         </div>
       </div>

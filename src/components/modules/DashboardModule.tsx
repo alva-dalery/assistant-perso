@@ -13,18 +13,28 @@ import {
   Scale,
   FolderGit2,
   ArrowUpRight,
+  ArrowRight,
   X,
   Edit3,
   MapPin,
   Moon,
   Footprints,
   Activity,
+  Sparkles,
+  Send,
+  Loader2,
+  Dumbbell,
+  Utensils,
+  SportShoe,
+  Shirt,
 } from "lucide-react";
 import type {
+  BrainDumpConfirmAction,
   DisputeCase,
   HealthData,
   LiveEmailSummary,
   ModuleType,
+  MoodState,
   OutfitSuggestion,
   PantryItem,
   PersonalProject,
@@ -41,7 +51,7 @@ import {
   updateParcel,
 } from "@/lib/trackingMemory";
 import type { SavedParcel } from "@/lib/trackingMemory";
-import { getLaPosteHeaders } from "@/lib/aiClient";
+import { getLaPosteHeaders, aiPost } from "@/lib/aiClient";
 import { todayDateString } from "@/lib/storage";
 
 const FRENCH_MONTHS: Record<string, number> = {
@@ -208,6 +218,32 @@ interface DashboardModuleProps {
   onToggleReminder: (id: string) => void;
   onDeleteReminder: (id: string) => void;
   onNavigate: (module: ModuleType) => void;
+  onExecuteAssistantAction?: (action: BrainDumpConfirmAction) => void;
+  onSetMood?: (mood: MoodState) => void;
+}
+
+const DASHBOARD_MOODS: Array<{ id: MoodState; image: string; label: string; prompt: string }> = [
+  { id: "enthousiaste", image: "/moods/enthousiaste.png", label: "Enthousiaste", prompt: "Quelle idée ou quel projet veux-tu lancer ?" },
+  { id: "bien", image: "/moods/bien.png", label: "Joyeux", prompt: "Sur quoi veux-tu avancer sereinement aujourd'hui ?" },
+  { id: "reconnaissant", image: "/moods/reconnaissant.png", label: "Apaisé", prompt: "Demande-moi n'importe quoi..." },
+  { id: "energique", image: "/moods/energique.png", label: "Énergique", prompt: "Profite de ton élan : quelle priorité on attaque ?" },
+  { id: "sensible", image: "/moods/sensible.png", label: "Sensible", prompt: "Besoin d'alléger la journée ou de trier en douceur ?" },
+  { id: "disperse", image: "/moods/disperse.png", label: "Dispersé", prompt: "Vide tout ce que tu as en tête, je trie pour toi..." },
+  { id: "ennuye", image: "/moods/ennuye.png", label: "Lassé", prompt: "Envie d'une micro-étape rapide de 2 min pour démarrer ?" },
+  { id: "anxieux", image: "/moods/anxieux.png", label: "Anxieux", prompt: "Pose ce qui t'inquiète ici, on fait redescendre la pression..." },
+  { id: "enerve", image: "/moods/enerve.png", label: "Énervé", prompt: "Besoin de souffler ou de rédiger une réponse posée ?" },
+  { id: "bloque", image: "/moods/bloque.png", label: "Bloqué", prompt: "Sur quelle tâche bloques-tu ? On la découpe en 2 min..." },
+  { id: "epuise", image: "/moods/epuise.png", label: "Épuisé", prompt: "Qu'est-ce qu'on peut reporter à demain sans culpabilité ?" },
+  { id: "coupable", image: "/moods/coupable.png", label: "Coupable", prompt: "On pose le poids et on choisit 1 seul petit geste doux..." },
+];
+
+interface AlfredMessage {
+  role: "user" | "assistant";
+  content: string;
+  targetModule?: ModuleType;
+  moduleLabel?: string;
+  suggestedAction?: BrainDumpConfirmAction;
+  actionExecuted?: boolean;
 }
 
 export const DashboardModule: React.FC<DashboardModuleProps> = ({
@@ -216,6 +252,7 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({
   gmailConfigured,
   gmailLoading,
   onRefreshLivePreview,
+  outfit,
   health,
   recipes,
   pantry,
@@ -227,7 +264,127 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({
   onToggleReminder,
   onDeleteReminder,
   onNavigate,
+  onExecuteAssistantAction,
+  onSetMood,
 }) => {
+  const [alfredInput, setAlfredInput] = useState("");
+  const [alfredLoading, setAlfredLoading] = useState(false);
+  const [alfredMessages, setAlfredMessages] = useState<AlfredMessage[]>([]);
+  const [moodNote, setMoodNote] = useState("");
+  const [moodLoading, setMoodLoading] = useState(false);
+  const [moodReply, setMoodReply] = useState<{ headline: string; reassurance: string; firstStep?: string } | null>(null);
+
+  const handleMoodReplySubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const text = moodNote.trim();
+    if (!text || moodLoading) return;
+    setMoodLoading(true);
+    try {
+      const mode =
+        user.moodToday === "anxieux" || user.moodToday === "enerve" || user.moodToday === "sensible" || user.moodToday === "coupable"
+          ? "calm_tag"
+          : user.moodToday === "disperse" || user.moodToday === "epuise"
+            ? "triage"
+            : "unblock";
+      const res = await aiPost<{
+        headline: string;
+        reassurance: string;
+        microSteps?: Array<{ title: string; duration: string }>;
+      }>("/api/ai/tdah-tag", {
+        mode,
+        text,
+        energyToday: user.energyToday,
+        moodToday: user.moodToday,
+      });
+      setMoodReply({
+        headline: res.headline,
+        reassurance: res.reassurance,
+        firstStep: res.microSteps?.[0] ? `${res.microSteps[0].title} (${res.microSteps[0].duration})` : undefined,
+      });
+      setMoodNote("");
+    } catch {
+      setMoodReply({
+        headline: "Je t'écoute",
+        reassurance: "Prends une grande respiration. On peut faire juste un tout petit pas de 2 minutes si tu veux.",
+      });
+    } finally {
+      setMoodLoading(false);
+    }
+  };
+
+  const handleAskAlfred = async (customQuery?: string) => {
+    const query = (customQuery ?? alfredInput).trim();
+    if (!query || alfredLoading) return;
+    if (!customQuery) setAlfredInput("");
+
+    const nextHistory: AlfredMessage[] = [
+      ...alfredMessages,
+      { role: "user", content: query },
+    ];
+    setAlfredMessages(nextHistory);
+    setAlfredLoading(true);
+
+    try {
+      const res = await aiPost<{
+        reply: string;
+        targetModule: ModuleType;
+        moduleLabel: string;
+        suggestedAction?: BrainDumpConfirmAction;
+      }>("/api/ai/assistant", {
+        message: query,
+        history: nextHistory.slice(-6).map((m) => ({ role: m.role, content: m.content })),
+        context: {
+          userName: user.name,
+          energyToday: user.energyToday,
+          moodToday: user.moodToday,
+          pendingEmailsCount: liveEmails.filter((e) => e.needsReply && !e.answered).length,
+          openRemindersToday: reminders.filter((r) => !r.completed).length,
+          disputes: disputes.map((d) => ({
+            id: d.id,
+            title: d.title,
+            adversary: d.adversary,
+            status: d.status,
+            actionRequired: d.actionRequired,
+          })),
+          projects: projects.map((p) => ({
+            id: p.id,
+            title: p.title,
+            category: p.category,
+          })),
+          health: {
+            steps: health.steps,
+            sleepScore: health.sleepScore,
+            sleepHours: health.sleepHours,
+            restingHr: health.restingHr,
+            hrv: health.hrv,
+            weightKg: health.weightKg,
+            history7d: health.withingsDetails?.history7d ?? [],
+          },
+        },
+      });
+
+      setAlfredMessages((prev) => [
+        ...prev,
+        {
+          role: "assistant",
+          content: res.reply,
+          targetModule: res.targetModule,
+          moduleLabel: res.moduleLabel,
+          suggestedAction: res.suggestedAction,
+        },
+      ]);
+    } catch {
+      setAlfredMessages((prev) => [
+        ...prev,
+        {
+          role: "assistant",
+          content: "Je n'ai pas pu traiter ton demande à l'instant. Essaie à nouveau ou ouvrez directement un module.",
+        },
+      ]);
+    } finally {
+      setAlfredLoading(false);
+    }
+  };
   const [selectedEmailUid, setSelectedEmailUid] = useState<number | null>(null);
   const [parcels, setParcels] = useState<SavedParcel[]>([]);
   const [openParcel, setOpenParcel] = useState<number | null>(null);
@@ -451,164 +608,181 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({
     <div className="w-full grid grid-cols-1 xl:grid-cols-12 gap-6 p-4">
       {/* MAIN CENTER DASHBOARD STAGE */}
       <div className="xl:col-span-8 space-y-6">
-        <div className="flex items-baseline justify-between pt-1 pb-1">
-          <div>
-            <h2 className="text-3xl font-extrabold text-slate-900 tracking-tight font-jakarta">
-              Bonjour, {user.name} 👋
-            </h2>
-            <p className="text-xs text-slate-500 mt-1 max-w-xl">
-              {gmailConfigured
-                ? `${pendingEmailsCount} email(s) en attente de réponse · ${openRemindersToday} rappel(s) aujourd'hui · ${urgentDisputesCount} litige(s) à traiter.`
-                : `${openRemindersToday} rappel(s) aujourd'hui · ${activeProjectsCount} projet(s) actif(s) · ${urgentDisputesCount} litige(s) prioritaire(s).`}
-            </p>
-          </div>
-          <button
-            onClick={() => onNavigate("emails")}
-            className="text-xs text-slate-400 hover:text-slate-800 underline font-medium shrink-0"
-          >
-            Ouvrir le Secrétariat...
-          </button>
+        <div className="pt-1 pb-1">
+          <h2 className="text-3xl font-extrabold text-slate-900 tracking-tight font-jakarta">
+            Bonjour, {user.name}
+          </h2>
         </div>
 
-        {/* 4 PASTEL CARDS GRID (100% données réelles) */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          {/* Card 1: Priorités & Tâches */}
-          <div
-            onClick={() => onNavigate("projets")}
-            className="bg-[#f7da64] rounded-[2rem] p-5 text-slate-900 relative overflow-hidden flex flex-col justify-between h-52 shadow-sm cursor-pointer hover:shadow-md transition-shadow"
+        {/* ALFRED CENTRAL REQUEST BAR */}
+        <div className="space-y-3">
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              handleAskAlfred();
+            }}
+            className="flex gap-2"
           >
-            <div className="absolute -top-3 -right-3 text-white/30 text-8xl font-black select-none pointer-events-none">
-              +
-            </div>
+            <input
+              type="text"
+              value={alfredInput}
+              onChange={(e) => setAlfredInput(e.target.value)}
+              placeholder={
+                DASHBOARD_MOODS.find((m) => m.id === user.moodToday)?.prompt ??
+                "Demande-moi n'importe quoi..."
+              }
+              className="flex-1 px-4 py-3 rounded-[1.5rem] bg-white border border-slate-200/80 shadow-sm text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#121316]"
+            />
+            <button
+              type="submit"
+              disabled={alfredLoading || !alfredInput.trim()}
+              className="inline-flex items-center gap-1.5 px-5 py-3 rounded-[1.5rem] bg-[#121316] hover:bg-[#121316]/90 text-white text-xs font-bold shadow-sm transition-colors disabled:opacity-50 shrink-0"
+            >
+              {alfredLoading ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Send className="h-3.5 w-3.5" />
+              )}
+              <span>Envoyer</span>
+            </button>
+          </form>
 
-            <div>
-              <span className="text-sm font-extrabold tracking-tight block mb-2">
-                Priorités du jour :
-              </span>
-              <div className="grid grid-cols-3 gap-1 text-[11px] font-bold">
-                <div>
-                  <span className="text-sm block">{openRemindersToday} rappel(s)</span>
-                  <span className="text-[10px] text-slate-700 uppercase font-semibold">
-                    Aujourd'hui
-                  </span>
+          {alfredMessages.length > 0 && (
+            <div className="space-y-2.5 max-h-64 overflow-y-auto pr-1">
+              {alfredMessages.map((msg, idx) => (
+                <div
+                  key={idx}
+                  className={`p-3 rounded-2xl text-xs leading-relaxed ${
+                    msg.role === "user"
+                      ? "bg-slate-100 text-slate-800 ml-8"
+                      : "bg-white border border-slate-200/80 shadow-sm text-slate-700 mr-4 space-y-2"
+                  }`}
+                >
+                  <p>{msg.content}</p>
+                  {msg.role === "assistant" && (
+                    <div className="flex flex-wrap items-center gap-2 pt-1">
+                      {msg.targetModule && msg.targetModule !== "dashboard" && (
+                        <button
+                          type="button"
+                          onClick={() => onNavigate(msg.targetModule!)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-[11px] font-semibold text-slate-800"
+                        >
+                          <span>Ouvrir {msg.moduleLabel ?? msg.targetModule}</span>
+                          <ArrowUpRight className="h-3 w-3" />
+                        </button>
+                      )}
+                      {msg.suggestedAction && onExecuteAssistantAction && (
+                        <button
+                          type="button"
+                          disabled={msg.actionExecuted}
+                          onClick={() => {
+                            onExecuteAssistantAction(msg.suggestedAction!);
+                            setAlfredMessages((prev) =>
+                              prev.map((m, i) =>
+                                i === idx ? { ...m, actionExecuted: true } : m
+                              )
+                            );
+                          }}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-bold disabled:opacity-60"
+                        >
+                          <Check className="h-3 w-3" />
+                          <span>
+                            {msg.actionExecuted
+                              ? "Action effectuée"
+                              : msg.suggestedAction.suggestion}
+                          </span>
+                        </button>
+                      )}
+                    </div>
+                  )}
                 </div>
-                <div>
-                  <span className="text-sm block">{activeProjectsCount} projet(s)</span>
-                  <span className="text-[10px] text-slate-700 uppercase font-semibold">
-                    Actifs
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* SEPARATE MOOD CHECK-IN CARD */}
+        {onSetMood && (
+          <div className="px-5 pt-3.5 pb-5 rounded-[2rem] bg-white border border-slate-200/80 shadow-sm space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-sm font-bold text-slate-900 font-jakarta">
+                Comment tu te sens là maintenant ?
+              </h3>
+              <div className="flex items-center gap-2 shrink-0">
+                {user.moodToday && (
+                  <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-[#fce4ec] text-slate-900">
+                    {DASHBOARD_MOODS.find((m) => m.id === user.moodToday)?.label}
                   </span>
-                </div>
-                <div>
-                  <span className="text-sm block">{urgentDisputesCount} litige(s)</span>
-                  <span className="text-[10px] text-slate-700 uppercase font-semibold">
-                    Action requise
-                  </span>
-                </div>
+                )}
+                <button
+                  type="button"
+                  onClick={() => onNavigate("tdah_tag")}
+                  title="Ouvrir TDAH & TAG"
+                  aria-label="Ouvrir TDAH & TAG"
+                  className="h-8 w-8 rounded-full bg-slate-100 hover:bg-[#121316] text-slate-900 hover:text-white flex items-center justify-center transition-colors shrink-0"
+                >
+                  <ArrowRight className="h-4 w-4 stroke-[2.75]" />
+                </button>
               </div>
             </div>
-
-            <div className="bg-white/45 rounded-2xl p-3 text-xs">
-              <span className="text-[10px] font-bold uppercase text-slate-700 block">
-                Prochaine micro-étape projet
-              </span>
-              <p className="font-bold text-slate-900 truncate mt-0.5">
-                {nextProjectTask ? `${nextProject?.title} · ${nextProjectTask.title}` : "Tout est à jour"}
-              </p>
-            </div>
-          </div>
-
-          {/* Card 3: Nutrition Frigo */}
-          <div className="bg-[#a8bf6f] rounded-[2rem] p-5 text-slate-900 relative overflow-hidden flex flex-col justify-between h-44 shadow-sm">
-            <div className="absolute -bottom-4 right-0 w-24 h-24 bg-white/20 -rotate-12 rounded-2xl pointer-events-none" />
-
-            <div>
-              <span className="text-sm font-extrabold tracking-tight block mb-2">
-                Alimentation & Frigo :
-              </span>
-              <div className="grid grid-cols-3 gap-1 text-[11px] font-bold">
-                <div>
-                  <span className="text-sm block">{pantry.length} items</span>
-                  <span className="text-[10px] text-slate-800 uppercase font-semibold">
-                    En stock
-                  </span>
-                </div>
-                <div>
-                  <span className="text-sm block">{avgYuka}/100</span>
-                  <span className="text-[10px] text-slate-800 uppercase font-semibold">
-                    Score moyen
-                  </span>
-                </div>
-                <div>
-                  <span className="text-sm block">
-                    {mainRecipe ? `${mainRecipe.costEstimatedEur.toFixed(2)} €` : "—"}
-                  </span>
-                  <span className="text-[10px] text-slate-800 uppercase font-semibold">
-                    Coût portion
-                  </span>
-                </div>
-              </div>
+            <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
+              {DASHBOARD_MOODS.map((m) => {
+                const active = user.moodToday === m.id;
+                return (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => onSetMood(m.id)}
+                    className={`flex flex-col items-center justify-center gap-1.5 p-2.5 rounded-2xl border transition-all ${
+                      active
+                        ? "bg-[#fce4ec] border-[#121316] ring-1 ring-[#121316] shadow-sm"
+                        : "bg-[#faf8f2] border-slate-200/70 hover:border-slate-300"
+                    }`}
+                  >
+                    <img
+                      src={m.image}
+                      alt={m.label}
+                      className="h-7 w-7 rounded-md object-contain shrink-0"
+                    />
+                    <span className="text-[11px] font-semibold text-slate-800">
+                      {m.label}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
 
-            <p className="text-xs font-semibold text-slate-800 mt-2 truncate">
-              Idée menu :{" "}
-              <span
-                className="font-bold underline cursor-pointer"
-                onClick={() => onNavigate("courses")}
-              >
-                {mainRecipe ? mainRecipe.title : "Ouvrir le module Food"}
-              </span>
-            </p>
-          </div>
-
-          {/* Card 4: Sport & Activité */}
-          <div className="bg-[#99b7e3] rounded-[2rem] p-5 text-slate-900 relative overflow-hidden flex flex-col justify-between h-44 shadow-sm">
-            <div className="absolute -top-3 -right-3 text-white/30 text-7xl select-none pointer-events-none">
-              ✱
-            </div>
-
-            <div>
-              <span className="text-sm font-extrabold tracking-tight block mb-2">
-                Sport & Mouvement :
-              </span>
-              <div className="grid grid-cols-3 gap-1 text-[11px] font-bold">
-                <div>
-                  <span className="text-sm block">{health.steps.toLocaleString("fr-FR")}</span>
-                  <span className="text-[10px] text-slate-800 uppercase font-semibold">
-                    Pas du jour
-                  </span>
-                </div>
-                <div>
-                  <span className="text-sm block">{weeklyWorkoutMinutes} min</span>
-                  <span className="text-[10px] text-slate-800 uppercase font-semibold">
-                    7 derniers j.
-                  </span>
-                </div>
-                <div>
-                  <span className="text-sm block">
-                    {user.energyToday === "low"
-                      ? "Douce"
-                      : user.energyToday === "medium"
-                        ? "Modérée"
-                        : "Haute"}
-                  </span>
-                  <span className="text-[10px] text-slate-800 uppercase font-semibold">
-                    Énergie
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            <div className="flex items-center justify-between text-xs font-semibold text-slate-800 mt-2">
-              <span>{workoutLogs.length} séance(s) enregistrée(s)</span>
+            <form onSubmit={handleMoodReplySubmit} className="flex gap-2 pt-1">
+              <input
+                type="text"
+                value={moodNote}
+                onChange={(e) => setMoodNote(e.target.value)}
+                placeholder="Dis-moi ce qui se passe ou pourquoi tu te sens comme ça..."
+                className="flex-1 px-3.5 py-2 rounded-2xl bg-[#faf8f2] border border-slate-200/80 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#121316]"
+              />
               <button
-                onClick={() => onNavigate("sport")}
-                className="px-2.5 py-1 rounded-full bg-slate-900 text-white text-[10px] font-bold hover:bg-slate-800"
+                type="submit"
+                disabled={moodLoading || !moodNote.trim()}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-2xl bg-[#121316] hover:bg-[#121316]/90 text-white text-xs font-bold transition-colors disabled:opacity-50 shrink-0"
               >
-                Démarrer
+                {moodLoading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3 w-3" />}
+                <span>Envoyer</span>
               </button>
-            </div>
+            </form>
+
+            {moodReply && (
+              <div className="p-3 rounded-2xl bg-[#fce4ec]/60 border border-[#f7b5d5]/60 text-xs space-y-1">
+                <p className="font-bold text-slate-900">{moodReply.headline}</p>
+                <p className="text-slate-700 leading-relaxed">{moodReply.reassurance}</p>
+                {moodReply.firstStep && (
+                  <p className="text-[11px] font-semibold text-slate-900 pt-0.5">
+                    → Micro-pas : {moodReply.firstStep}
+                  </p>
+                )}
+              </div>
+            )}
           </div>
-        </div>
+        )}
 
         {/* 3 CARTES GRAPHIQUES WITHINGS : SOMMEIL, PAS DU JOUR, ACTIVITÉS */}
         {(() => {
@@ -688,10 +862,19 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({
                         <div style={{ width: `${(awake / totalPhases) * 100}%` }} className="bg-amber-400" />
                       )}
                     </div>
-                    <div className="flex flex-wrap gap-x-2.5 gap-y-0.5 text-[9px] text-slate-500 font-medium">
-                      <span>Prof. {Math.floor(deep / 60)}h{String(deep % 60).padStart(2, "0")}</span>
-                      <span>REM {Math.floor(rem / 60)}h{String(rem % 60).padStart(2, "0")}</span>
-                      <span>Lég. {Math.floor(light / 60)}h{String(light % 60).padStart(2, "0")}</span>
+                    <div className="grid grid-cols-3 gap-1 text-[10px] font-semibold text-slate-700 pt-0.5">
+                      <span className="inline-flex items-center justify-center gap-1">
+                        <span className="h-2 w-2 rounded-full bg-indigo-700 shrink-0" />
+                        <span>Prof. {Math.floor(deep / 60)}h{String(deep % 60).padStart(2, "0")}</span>
+                      </span>
+                      <span className="inline-flex items-center justify-center gap-1">
+                        <span className="h-2 w-2 rounded-full bg-sky-500 shrink-0" />
+                        <span>REM {Math.floor(rem / 60)}h{String(rem % 60).padStart(2, "0")}</span>
+                      </span>
+                      <span className="inline-flex items-center justify-center gap-1">
+                        <span className="h-2 w-2 rounded-full bg-indigo-300 shrink-0" />
+                        <span>Lég. {Math.floor(light / 60)}h{String(light % 60).padStart(2, "0")}</span>
+                      </span>
                     </div>
                   </div>
                 )}
@@ -751,7 +934,7 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({
               >
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-1.5 text-xs font-bold text-slate-700 uppercase tracking-wider">
-                    <Activity className="h-4 w-4 text-emerald-600" />
+                    <SportShoe className="h-4 w-4 text-emerald-600" />
                     <span>Activité du jour</span>
                   </div>
                 </div>
@@ -786,7 +969,7 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({
                       Aucune activité aujourd&apos;hui
                     </p>
                     <p className="text-[11px] text-emerald-800 leading-snug">
-                      Et si vous alliez marcher 15–20 min pour prendre l&apos;air ? 🚶‍♂️
+                      Et si tu allais marcher 15–20 min pour prendre l&apos;air ? 🚶‍♂️
                     </p>
                   </div>
                 )}
@@ -794,6 +977,88 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({
             </div>
           );
         })()}
+
+        {/* 4 COMPACT WHITE MICRO-ACTION CARDS */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+          {/* Card 1: Priorité */}
+          <div
+            onClick={() => onNavigate(urgentDispute ? "litiges" : "projets")}
+            className="bg-white border border-slate-200/80 rounded-[2rem] p-4 text-slate-900 flex flex-col justify-between min-h-[120px] shadow-sm cursor-pointer hover:shadow-md transition-shadow"
+          >
+            <div className="flex items-center justify-between gap-1">
+              <div className="flex items-center gap-1.5 text-xs font-bold text-slate-700 uppercase tracking-wider">
+                <Scale className="h-4 w-4 text-amber-500" />
+                <span>Priorité</span>
+              </div>
+              <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 font-mono">
+                {urgentDisputesCount > 0 ? `${urgentDisputesCount} litige${urgentDisputesCount > 1 ? "s" : ""}` : `${openRemindersToday} rappel${openRemindersToday > 1 ? "s" : ""}`}
+              </span>
+            </div>
+            <p className="text-sm font-bold text-slate-900 font-jakarta line-clamp-2 mt-2 leading-snug">
+              {nextProjectTask
+                ? nextProjectTask.title
+                : urgentDispute
+                  ? urgentDispute.actionRequired
+                  : "Tout est à jour"}
+            </p>
+          </div>
+
+          {/* Card 2: Sport */}
+          <div
+            onClick={() => onNavigate("sport")}
+            className="bg-white border border-slate-200/80 rounded-[2rem] p-4 text-slate-900 flex flex-col justify-between min-h-[120px] shadow-sm cursor-pointer hover:shadow-md transition-shadow"
+          >
+            <div className="flex items-center gap-1.5 text-xs font-bold text-slate-700 uppercase tracking-wider">
+              <Dumbbell className="h-4 w-4 text-emerald-600" />
+              <span>Sport</span>
+            </div>
+            <div className="mt-2 space-y-1.5">
+              <p className="text-sm font-bold text-slate-900 font-jakarta leading-tight">
+                {user.energyToday === "low"
+                  ? "Mobilité douce 8 min"
+                  : user.energyToday === "medium"
+                    ? "Circuit dopamine 15 min"
+                    : "Session puissance 20 min"}
+              </p>
+              <span className="inline-flex items-center px-2.5 py-1 rounded-full bg-[#121316] text-white text-[11px] font-bold font-jakarta">
+                ▶ Démarrer
+              </span>
+            </div>
+          </div>
+
+          {/* Card 3: Food */}
+          <div
+            onClick={() => onNavigate("courses")}
+            className="bg-white border border-slate-200/80 rounded-[2rem] p-4 text-slate-900 flex flex-col justify-between min-h-[120px] shadow-sm cursor-pointer hover:shadow-md transition-shadow"
+          >
+            <div className="flex items-center justify-between gap-1">
+              <div className="flex items-center gap-1.5 text-xs font-bold text-slate-700 uppercase tracking-wider">
+                <Utensils className="h-4 w-4 text-sky-600" />
+                <span>Food</span>
+              </div>
+              <span className="text-[11px] font-bold text-slate-500 font-mono">
+                {avgYuka}/100
+              </span>
+            </div>
+            <p className="text-sm font-bold text-slate-900 font-jakarta line-clamp-2 mt-2 leading-snug">
+              {mainRecipe ? mainRecipe.title : `${pantry.length} produits en stock`}
+            </p>
+          </div>
+
+          {/* Card 4: Dressing */}
+          <div
+            onClick={() => onNavigate("dressing")}
+            className="bg-white border border-slate-200/80 rounded-[2rem] p-4 text-slate-900 flex flex-col justify-between min-h-[120px] shadow-sm cursor-pointer hover:shadow-md transition-shadow"
+          >
+            <div className="flex items-center gap-1.5 text-xs font-bold text-slate-700 uppercase tracking-wider">
+              <Shirt className="h-4 w-4 text-rose-500" />
+              <span>Dressing</span>
+            </div>
+            <p className="text-sm font-bold text-slate-900 font-jakarta line-clamp-2 mt-2 leading-snug">
+              {outfit ? outfit.title : "Tenues & Valise météo"}
+            </p>
+          </div>
+        </div>
 
         {/* COLIS EN COURS */}
         {parcels.length > 0 && (
@@ -1114,191 +1379,39 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({
                 );
               })}
             </div>
+
+            <form onSubmit={handleMoodReplySubmit} className="flex gap-2 pt-1">
+              <input
+                type="text"
+                value={moodNote}
+                onChange={(e) => setMoodNote(e.target.value)}
+                placeholder="Dis-moi ce qui se passe ou pourquoi tu te sens comme ça..."
+                className="flex-1 px-3.5 py-2 rounded-2xl bg-[#faf8f2] border border-slate-200/80 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#121316]"
+              />
+              <button
+                type="submit"
+                disabled={moodLoading || !moodNote.trim()}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-2xl bg-[#121316] hover:bg-[#121316]/90 text-white text-xs font-bold transition-colors disabled:opacity-50 shrink-0"
+              >
+                {moodLoading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3 w-3" />}
+                <span>Envoyer</span>
+              </button>
+            </form>
+
+            {moodReply && (
+              <div className="p-3 rounded-2xl bg-[#fce4ec]/60 border border-[#f7b5d5]/60 text-xs space-y-1">
+                <p className="font-bold text-slate-900">{moodReply.headline}</p>
+                <p className="text-slate-700 leading-relaxed">{moodReply.reassurance}</p>
+                {moodReply.firstStep && (
+                  <p className="text-[11px] font-semibold text-slate-900 pt-0.5">
+                    → Micro-pas : {moodReply.firstStep}
+                  </p>
+                )}
+              </div>
+            )}
           </div>
         )}
 
-        {/* BOTTOM SECTION: Vrais Emails Gmail + Focus Dossier */}
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-5 pt-2">
-          <div className="md:col-span-5 space-y-3">
-            <div className="flex items-center justify-between">
-              <h3 className="text-sm font-extrabold text-slate-900 tracking-tight">
-                Boîte Gmail en direct
-              </h3>
-              <button
-                onClick={onRefreshLivePreview}
-                disabled={gmailLoading}
-                className="text-[11px] font-bold bg-slate-900 text-white px-2.5 py-0.5 rounded-full flex items-center gap-1"
-              >
-                <RefreshCw className={`h-3 w-3 ${gmailLoading ? "animate-spin" : ""}`} />
-                <span>Actualiser</span>
-              </button>
-            </div>
-
-            <div className="space-y-2">
-              {liveEmails.length > 0 ? (
-                liveEmails.slice(0, 4).map((email) => {
-                  const isSelected = selectedEmail?.uid === email.uid;
-                  return (
-                    <div
-                      key={email.uid}
-                      onClick={() => setSelectedEmailUid(email.uid)}
-                      className={`p-3 rounded-2xl flex items-center justify-between cursor-pointer transition-all border ${
-                        isSelected
-                          ? "bg-[#fce4ec] border-[#f7b5d5] shadow-sm"
-                          : "bg-white/90 border-slate-200/80 hover:bg-white hover:border-slate-300"
-                      }`}
-                    >
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <div className="h-8 w-8 rounded-full bg-[#f7b5d5]/40 text-slate-800 flex items-center justify-center font-bold text-xs shrink-0">
-                          <Mail className="h-3.5 w-3.5" />
-                        </div>
-                        <div className="min-w-0">
-                          <p className="text-xs font-bold text-slate-900 truncate">
-                            {email.fromName || email.fromEmail}
-                          </p>
-                          <p className="text-[10px] text-slate-500 truncate">
-                            {email.subject || "(Sans objet)"}
-                          </p>
-                        </div>
-                      </div>
-
-                      <span
-                        className={`text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 ${
-                          email.needsReply
-                            ? "bg-amber-100 text-amber-900"
-                            : "bg-slate-100 text-slate-600"
-                        }`}
-                      >
-                        {email.needsReply ? "À répondre" : email.category}
-                      </span>
-                    </div>
-                  );
-                })
-              ) : (
-                <div className="p-4 rounded-2xl bg-white border border-slate-200/80 text-xs text-slate-500 space-y-2">
-                  <p>
-                    {gmailConfigured === false
-                      ? "Gmail n'est pas encore configuré sur ce serveur."
-                      : gmailLoading
-                        ? "Chargement des derniers messages..."
-                        : "Aucun message récent chargé."}
-                  </p>
-                  <button
-                    onClick={() => onNavigate("emails")}
-                    className="text-xs font-bold text-slate-900 underline"
-                  >
-                    Ouvrir Secrétariat →
-                  </button>
-                </div>
-              )}
-
-              {urgentDispute && (
-                <div
-                  onClick={() => onNavigate("litiges")}
-                  className="p-3 rounded-2xl flex items-center justify-between cursor-pointer transition-all border bg-white/90 border-slate-200/80 hover:bg-white"
-                >
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <div className="h-8 w-8 rounded-full bg-[#f7da64]/50 text-slate-800 flex items-center justify-center font-bold text-xs shrink-0">
-                      <Scale className="h-3.5 w-3.5" />
-                    </div>
-                    <div className="min-w-0">
-                      <p className="text-xs font-bold text-slate-900 truncate">
-                        {urgentDispute.adversary}
-                      </p>
-                      <p className="text-[10px] text-slate-500 truncate">
-                        {urgentDispute.title}
-                      </p>
-                    </div>
-                  </div>
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 shrink-0">
-                    Litige
-                  </span>
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* Right: Selected Gmail preview or Next Project */}
-          <div className="md:col-span-7 bg-[#fce4ec] rounded-[2rem] p-5 text-slate-900 flex flex-col justify-between shadow-sm border border-[#f7b5d5]/60 space-y-4">
-            {selectedEmail ? (
-              <>
-                <div>
-                  <div className="flex items-center justify-between mb-2">
-                    <div className="min-w-0">
-                      <h4 className="text-base font-extrabold text-slate-900 tracking-tight truncate">
-                        {selectedEmail.fromName || selectedEmail.fromEmail}
-                      </h4>
-                      <p className="text-[11px] text-slate-600 font-medium truncate">
-                        {selectedEmail.subject}
-                      </p>
-                    </div>
-                    <span className="text-[10px] font-mono font-bold px-2.5 py-0.5 rounded-full bg-white/80 text-slate-700 shrink-0">
-                      {formatDay(selectedEmail.date)}
-                    </span>
-                  </div>
-
-                  <div className="flex flex-wrap gap-1.5 pt-1 mb-3">
-                    <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-white text-slate-800">
-                      {selectedEmail.category}
-                    </span>
-                    <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-slate-900 text-white">
-                      {selectedEmail.needsReply ? "Réponse suggérée" : "Informatif"}
-                    </span>
-                  </div>
-
-                  <div className="p-3.5 bg-white/75 rounded-2xl border border-white text-xs space-y-1.5">
-                    <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                      Analyse automatique :
-                    </p>
-                    <p className="text-xs text-slate-800 leading-relaxed">
-                      {selectedEmail.reason}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="pt-2 flex items-center justify-between">
-                  <span className="text-[11px] text-slate-600 font-medium">
-                    Rédaction DeepSeek dans votre style disponible dans Secrétariat.
-                  </span>
-                  <button
-                    onClick={() => onNavigate("emails")}
-                    className="flex items-center gap-2 px-5 py-2.5 rounded-full bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition-all shadow-md"
-                  >
-                    <span>Ouvrir & Répondre</span>
-                    <ArrowUpRight className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-              </>
-            ) : (
-              <>
-                <div>
-                  <div className="flex items-center justify-between mb-2">
-                    <div>
-                      <h4 className="text-base font-extrabold text-slate-900 tracking-tight">
-                        {nextProject ? nextProject.title : "Vos projets & priorités"}
-                      </h4>
-                      <p className="text-[11px] text-slate-600 font-medium">
-                        {nextProject
-                          ? nextProject.summary
-                          : "Créez ou découpez un projet en micro-étapes."}
-                      </p>
-                    </div>
-                    <FolderGit2 className="h-5 w-5 text-slate-700 shrink-0" />
-                  </div>
-                </div>
-                <div className="flex justify-end">
-                  <button
-                    onClick={() => onNavigate("projets")}
-                    className="flex items-center gap-2 px-5 py-2.5 rounded-full bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold shadow-md"
-                  >
-                    <span>Ouvrir Projets</span>
-                    <ArrowUpRight className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-              </>
-            )}
-          </div>
-        </div>
       </div>
 
       {/* RIGHT SIDE PANEL: Calendrier réel & Rappels */}
