@@ -513,7 +513,7 @@ export const CultureModule: React.FC = () => {
                     let loadedBooks = Array.isArray(parsed.books) ? parsed.books : null;
 
                     // Nettoyage ponctuel du livre « Le RN contre les français » (et ses entrées associées)
-                    const cleanupFlag = "assistantPerso.cleanup.rnBook.v1";
+                    const cleanupFlag = "assistantPerso.cleanup.rnBook.v2";
                     if (loadedBooks && !window.localStorage.getItem(cleanupFlag)) {
                         const isTarget = (value: string) =>
                             value

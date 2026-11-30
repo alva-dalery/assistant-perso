@@ -285,7 +285,11 @@ async function itunesLookup(
                 : [];
             return { item, candidate, authors };
         })
-        .filter(({ candidate }) => credible(originalTitle, candidate));
+        .filter(({ candidate, authors }) =>
+            author
+                ? credible(originalTitle, candidate)
+                : credible(originalTitle, `${candidate} ${authors.join(" ")}`, true)
+        );
 
     // Préférer les résultats qui correspondent aussi à l'auteur (même tronqué)
     items.sort(
