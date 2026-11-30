@@ -20,6 +20,7 @@ import {
 } from "lucide-react";
 import type { BookItem, CultureStatus, ExpoItem, MovieItem } from "@/types";
 import { initialBooks, initialExpos, initialMovies } from "@/lib/initialCultureData";
+import { coverSrc, lookupBook } from "@/lib/loanCovers";
 
 const STORAGE_KEY = "assistantPerso.culture.v1";
 
@@ -317,10 +318,7 @@ export const CultureModule: React.FC = () => {
 
     // Formulaires
     const [showBookForm, setShowBookForm] = useState(false);
-    const [bookTitle, setBookTitle] = useState("");
-    const [bookAuthor, setBookAuthor] = useState("");
-    const [bookIsbn, setBookIsbn] = useState("");
-    const [bookCover, setBookCover] = useState("");
+    const [bookQuery, setBookQuery] = useState("");
     const [bookStatus, setBookStatus] = useState<CultureStatus>("wishlist");
     const [bookSearching, setBookSearching] = useState(false);
 
@@ -404,29 +402,67 @@ export const CultureModule: React.FC = () => {
         );
     }, [expos, cityFilter]);
 
-    const addBook = () => {
-        if (!bookTitle.trim()) {
-            setFeedback("Indiquez au moins le titre du livre.");
+    const addBookSmart = async () => {
+        const raw = bookQuery.trim();
+        if (!raw) {
+            setFeedback("Indiquez le titre (et éventuellement l'auteur) du livre.");
             return;
         }
-        setBooks((previous) => [
-            {
-                id: newId("book"),
-                title: bookTitle.trim(),
-                author: bookAuthor.trim(),
-                isbn: bookIsbn.trim() || undefined,
-                coverUrl: bookCover.trim() || undefined,
-                status: bookStatus,
-            },
-            ...previous,
-        ]);
-        setBookTitle("");
-        setBookAuthor("");
-        setBookIsbn("");
-        setBookCover("");
-        setBookStatus("wishlist");
-        setShowBookForm(false);
-        setFeedback("Livre ajouté.");
+
+        // Séparer titre / auteur si saisi avec « , », « / » ou « - »
+        let parsedTitle = raw;
+        let parsedAuthor: string | null = null;
+        const sep = raw.match(/^(.{3,}?)\s*(?:,|\/| - )\s*(.{2,})$/);
+        if (sep) {
+            parsedTitle = sep[1].trim();
+            parsedAuthor = sep[2].trim();
+        }
+
+        setBookSearching(true);
+        try {
+            const found = await lookupBook(parsedTitle, parsedAuthor);
+            const resolvedTitle = found.title?.trim() || parsedTitle;
+            const resolvedAuthor =
+                found.authors.length > 0
+                    ? found.authors.join(", ")
+                    : parsedAuthor || "Auteur inconnu";
+            const resolvedCover = coverSrc(found.covers[0]) ?? undefined;
+
+            setBooks((previous) => [
+                {
+                    id: newId("book"),
+                    title: resolvedTitle,
+                    author: resolvedAuthor,
+                    coverUrl: resolvedCover,
+                    status: bookStatus,
+                },
+                ...previous,
+            ]);
+            setBookQuery("");
+            setBookStatus("wishlist");
+            setShowBookForm(false);
+            setFeedback(
+                resolvedCover
+                    ? `« ${resolvedTitle} » ajouté avec sa couverture.`
+                    : `« ${resolvedTitle} » ajouté.`
+            );
+        } catch {
+            setBooks((previous) => [
+                {
+                    id: newId("book"),
+                    title: parsedTitle,
+                    author: parsedAuthor || "Auteur inconnu",
+                    status: bookStatus,
+                },
+                ...previous,
+            ]);
+            setBookQuery("");
+            setBookStatus("wishlist");
+            setShowBookForm(false);
+            setFeedback(`« ${parsedTitle} » ajouté.`);
+        } finally {
+            setBookSearching(false);
+        }
     };
 
     const addMovie = () => {
@@ -480,50 +516,6 @@ export const CultureModule: React.FC = () => {
         setExpoImage("");
         setShowExpoForm(false);
         setFeedback("Exposition ajoutée.");
-    };
-
-    const lookupBook = async () => {
-        const query = bookIsbn.trim()
-            ? `isbn:${bookIsbn.trim()}`
-            : bookTitle.trim()
-                ? `intitle:${encodeURIComponent(bookTitle.trim())}`
-                : "";
-        if (!query) {
-            setFeedback("Renseignez un titre ou un ISBN pour chercher la couverture.");
-            return;
-        }
-
-        setBookSearching(true);
-        try {
-            const response = await fetch(
-                `https://www.googleapis.com/books/v1/volumes?q=${query}&maxResults=1`
-            );
-            const data = (await response.json()) as {
-                items?: Array<{
-                    volumeInfo?: {
-                        title?: string;
-                        authors?: string[];
-                        imageLinks?: { thumbnail?: string; smallThumbnail?: string };
-                    };
-                }>;
-            };
-            const info = data.items?.[0]?.volumeInfo;
-            const thumbnail = info?.imageLinks?.thumbnail || info?.imageLinks?.smallThumbnail;
-
-            if (!info || !thumbnail) {
-                setFeedback("Aucune couverture trouvée. Collez une URL d'image à la place.");
-                return;
-            }
-            if (!bookAuthor.trim() && info.authors?.length) {
-                setBookAuthor(info.authors.join(", "));
-            }
-            setBookCover(thumbnail.replace("http://", "https://").replace("&zoom=1", "&zoom=2"));
-            setFeedback(`Couverture trouvée : ${info.title ?? "livre"}.`);
-        } catch {
-            setFeedback("Recherche indisponible. Collez l'URL de la couverture.");
-        } finally {
-            setBookSearching(false);
-        }
     };
 
     const lookupMovie = async () => {
@@ -661,61 +653,47 @@ export const CultureModule: React.FC = () => {
                     </div>
 
                     {showBookForm && (
-                        <div className="p-5 rounded-3xl bg-white border border-slate-200/70 shadow-sm space-y-3">
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                                <input
-                                    value={bookTitle}
-                                    onChange={(event) => setBookTitle(event.target.value)}
-                                    placeholder="Titre *"
-                                    className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-indigo-500"
-                                />
-                                <input
-                                    value={bookAuthor}
-                                    onChange={(event) => setBookAuthor(event.target.value)}
-                                    placeholder="Auteur"
-                                    className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-indigo-500"
-                                />
-                                <input
-                                    value={bookIsbn}
-                                    onChange={(event) => setBookIsbn(event.target.value)}
-                                    placeholder="ISBN (facultatif, pour la couverture)"
-                                    className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-indigo-500"
-                                />
-                                <input
-                                    value={bookCover}
-                                    onChange={(event) => setBookCover(event.target.value)}
-                                    placeholder="URL de la couverture"
-                                    className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-indigo-500"
-                                />
-                                <select
-                                    value={bookStatus}
-                                    onChange={(event) => setBookStatus(event.target.value as CultureStatus)}
-                                    className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-indigo-500"
-                                >
-                                    <option value="wishlist">À lire</option>
-                                    <option value="reading">En cours de lecture</option>
-                                    <option value="owned">Je l'ai déjà</option>
-                                </select>
-                                <button
-                                    onClick={() => void lookupBook()}
-                                    disabled={bookSearching}
-                                    className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-700 text-xs font-bold hover:bg-indigo-100 disabled:opacity-60"
-                                >
-                                    {bookSearching ? (
-                                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                                    ) : (
-                                        <Search className="h-3.5 w-3.5" />
-                                    )}
-                                    <span>Chercher la couverture</span>
-                                </button>
-                            </div>
-                            <button
-                                onClick={addBook}
-                                className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold"
+                        <form
+                            onSubmit={(event) => {
+                                event.preventDefault();
+                                void addBookSmart();
+                            }}
+                            className="p-4 rounded-3xl bg-white border border-slate-200/70 shadow-sm flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5"
+                        >
+                            <input
+                                autoFocus
+                                value={bookQuery}
+                                onChange={(event) => setBookQuery(event.target.value)}
+                                placeholder="Titre et auteur (ex. La Horde du Contrevent, Alain Damasio)"
+                                className="flex-1 bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-xs focus:outline-none focus:border-indigo-500"
+                            />
+                            <select
+                                value={bookStatus}
+                                onChange={(event) => setBookStatus(event.target.value as CultureStatus)}
+                                className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-indigo-500"
                             >
-                                Ajouter le livre
+                                <option value="wishlist">À lire</option>
+                                <option value="reading">En cours de lecture</option>
+                                <option value="owned">Je l'ai déjà</option>
+                            </select>
+                            <button
+                                type="submit"
+                                disabled={bookSearching}
+                                className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold disabled:opacity-60 transition-all shrink-0"
+                            >
+                                {bookSearching ? (
+                                    <>
+                                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                        <span>Recherche…</span>
+                                    </>
+                                ) : (
+                                    <>
+                                        <Search className="h-3.5 w-3.5" />
+                                        <span>Ajouter</span>
+                                    </>
+                                )}
                             </button>
-                        </div>
+                        </form>
                     )}
 
                     {filteredBooks.length === 0 && (

@@ -27,8 +27,10 @@ import {
   Utensils,
   SportShoe,
   Shirt,
+  Library,
 } from "lucide-react";
 import type {
+  BookItem,
   BrainDumpConfirmAction,
   DisputeCase,
   HealthData,
@@ -387,6 +389,7 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({
   };
   const [selectedEmailUid, setSelectedEmailUid] = useState<number | null>(null);
   const [parcels, setParcels] = useState<SavedParcel[]>([]);
+  const [libraryBooks, setLibraryBooks] = useState<BookItem[]>([]);
   const [openParcel, setOpenParcel] = useState<number | null>(null);
   const [editingParcelUid, setEditingParcelUid] = useState<number | null>(null);
   const [editParcelNumber, setEditParcelNumber] = useState("");
@@ -401,6 +404,37 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({
   const [todayStr, setTodayStr] = useState<string>("");
   const [selectedDate, setSelectedDate] = useState<string>("");
   const [viewMonth, setViewMonth] = useState<Date | null>(null);
+
+  useEffect(() => {
+    const syncLibraryBooks = () => {
+      try {
+        const raw = window.localStorage.getItem("assistantPerso.culture.v1");
+        if (!raw) {
+          setLibraryBooks([]);
+          return;
+        }
+        const parsed = JSON.parse(raw) as { books?: BookItem[] };
+        const items = Array.isArray(parsed.books) ? parsed.books : [];
+        const borrowed = items
+          .filter((b) => Boolean(b.library || b.notes?.startsWith("BM Lyon")))
+          .sort((a, b) => {
+            const da = a.dueDate ?? a.notes?.match(/(\d{4}-\d{2}-\d{2})/)?.[1] ?? "9999-12-31";
+            const db = b.dueDate ?? b.notes?.match(/(\d{4}-\d{2}-\d{2})/)?.[1] ?? "9999-12-31";
+            return da.localeCompare(db);
+          });
+        setLibraryBooks(borrowed);
+      } catch {
+        setLibraryBooks([]);
+      }
+    };
+    syncLibraryBooks();
+    window.addEventListener("assistantPerso:cultureUpdated", syncLibraryBooks);
+    window.addEventListener("storage", syncLibraryBooks);
+    return () => {
+      window.removeEventListener("assistantPerso:cultureUpdated", syncLibraryBooks);
+      window.removeEventListener("storage", syncLibraryBooks);
+    };
+  }, []);
 
   useEffect(() => {
     const now = new Date();
@@ -1059,6 +1093,103 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({
             </p>
           </div>
         </div>
+
+        {/* RAPPEL BIBLIOTHÈQUE LYON */}
+        {libraryBooks.length > 0 && (() => {
+          const urgentCount = libraryBooks.filter((b) => {
+            const due = b.dueDate ?? b.notes?.match(/(\d{4}-\d{2}-\d{2})/)?.[1];
+            if (!due) return false;
+            const days = Math.ceil((new Date(`${due}T23:59:59`).getTime() - Date.now()) / 86_400_000);
+            return !Number.isNaN(days) && days <= 7;
+          }).length;
+
+          return (
+            <div className="bg-amber-50/70 rounded-2xl border border-amber-200/80 p-4 space-y-3 shadow-sm">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Library className="h-4 w-4 text-amber-700" />
+                  <h3 className="text-sm font-extrabold text-slate-900 tracking-tight">
+                    Livres à rendre — Bibliothèque Lyon
+                  </h3>
+                  <span className="text-[11px] font-bold bg-amber-600 text-white px-2 py-0.5 rounded-full">
+                    {libraryBooks.length}
+                  </span>
+                  {urgentCount > 0 && (
+                    <span className="text-[10px] font-bold bg-rose-100 text-rose-700 border border-rose-200 px-2 py-0.5 rounded-full">
+                      {urgentCount} urgent{urgentCount > 1 ? "s" : ""}
+                    </span>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => onNavigate("culture")}
+                  className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-800 hover:text-amber-950 hover:underline"
+                >
+                  <span>Gérer dans Culture</span>
+                  <ArrowRight className="h-3 w-3" />
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                {libraryBooks.slice(0, 6).map((book) => {
+                  const due = book.dueDate ?? book.notes?.match(/(\d{4}-\d{2}-\d{2})/)?.[1] ?? null;
+                  const days = due
+                    ? Math.ceil((new Date(`${due}T23:59:59`).getTime() - Date.now()) / 86_400_000)
+                    : null;
+                  const overdue = days !== null && days < 0;
+                  const soon = days !== null && days >= 0 && days <= 7;
+                  const formattedDue = due
+                    ? new Date(`${due}T12:00:00`).toLocaleDateString("fr-FR", {
+                        day: "2-digit",
+                        month: "short",
+                        year: "numeric",
+                      })
+                    : null;
+
+                  return (
+                    <button
+                      key={book.id}
+                      type="button"
+                      onClick={() => onNavigate("culture")}
+                      className="flex items-center gap-2.5 p-2 rounded-xl bg-white border border-amber-200/70 hover:border-amber-400 text-left transition-all"
+                    >
+                      {book.coverUrl ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={book.coverUrl}
+                          alt={book.title}
+                          className="h-11 w-8 rounded object-cover shrink-0 bg-slate-100"
+                        />
+                      ) : (
+                        <div className="h-11 w-8 rounded bg-amber-100 flex items-center justify-center shrink-0">
+                          <Library className="h-3.5 w-3.5 text-amber-700" />
+                        </div>
+                      )}
+                      <div className="min-w-0 flex-1">
+                        <p className="text-xs font-bold text-slate-900 truncate">{book.title}</p>
+                        <p className="text-[10px] text-slate-500 truncate">{book.author}</p>
+                        {formattedDue && (
+                          <p
+                            className={`inline-flex items-center gap-1 text-[10px] font-bold mt-0.5 ${
+                              overdue
+                                ? "text-rose-600"
+                                : soon
+                                  ? "text-amber-700"
+                                  : "text-slate-500"
+                            }`}
+                          >
+                            <ArrowRight className="h-2.5 w-2.5" />
+                            <span>{formattedDue}</span>
+                          </p>
+                        )}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          );
+        })()}
 
         {/* COLIS EN COURS */}
         {parcels.length > 0 && (
