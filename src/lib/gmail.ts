@@ -1336,6 +1336,9 @@ function cleanLibraryTitleAndAuthor(
     return { title, author };
 }
 
+const LOAN_PROSE_NOISE =
+    /\b(?:bonjour|madame|monsieur|cordialement|vos\s+pr[êe]ts|arriver\s+[àa]\s+[ée]ch[ée]ance|merci\s+de|veuillez|compte\s+lecteur|carte\s+culture|votre\s+r[ée]servation|prolongation\s+impossible)\b/i;
+
 /**
  * Liste des livres empruntés dans un email de bibliothèque (BM Lyon),
  * avec la date de retour de chaque ouvrage.
@@ -1358,6 +1361,18 @@ export function extractBookLoans(input: {
         return [];
     }
 
+    // Un mail de rappel d'échéance sans liste structurée d'ouvrages ne doit pas afficher « Livres empruntés ».
+    const isReminderSubject =
+        /\b(?:arriver\s+[àa]\s+[ée]ch[ée]ance|vont\s+(?:prochainement|bient[ôo]t)\s+arriver|rappel\s+(?:de\s+)?pr[êe]t)\b/i.test(
+            input.subject
+        );
+    const hasStructuredBooks =
+        /\[(?:livre?|bd|dvd|cd|revue|audio|doc)/i.test(input.text) ||
+        /^(?:titre|document|ouvrage)\s*[:\-]/im.test(input.text);
+    if (isReminderSubject && !hasStructuredBooks) {
+        return [];
+    }
+
     const loans: GmailBookLoan[] = [];
     const seen = new Set<string>();
     const tableOffset = loanTableOffset(lines);
@@ -1372,6 +1387,7 @@ export function extractBookLoans(input: {
         if (!picked) continue;
 
         const cleaned = cleanLibraryTitleAndAuthor(picked.title, picked.author);
+        if (LOAN_PROSE_NOISE.test(cleaned.title)) continue;
         const key = cleaned.title.toLowerCase();
         if (seen.has(key)) continue;
         seen.add(key);
@@ -1493,8 +1509,29 @@ export function classifyMessage(
         };
     }
 
-    // 1b. Bibliothèque (BM Lyon).
+    // 1b. Bibliothèque (BM Lyon) : différencier les newsletters/bons plans des emails de prêts/rappels.
     if (LIBRARY_SENDER.test(fromEmail)) {
+        const isLibraryLoanTopic =
+            /\b(?:pr[êe]ts?|emprunts?|re[çc]u|rappel|[ée]ch[ée]ance|prolongation|r[ée]servation|[àa]\s+rendre|retour\s+de)\b/i.test(
+                `${subject} ${snippetHead}`
+            );
+        const isLibraryNewsletter =
+            !isLibraryLoanTopic &&
+            (hasListHeaders ||
+                isMarketing ||
+                isBulk ||
+                /\b(?:bon\s+plan|avant-premi[èe]re|carte\s+culture|agenda|newsletter|infolettre|conf[ée]rence|exposition|atelier|rencontre|s[ée]lection|coup\s+de\s+c[œo]ur|cin[ée]ma|spectacle|festival)\b/i.test(
+                    `${subject} ${snippetHead}`
+                ));
+
+        if (isLibraryNewsletter) {
+            return {
+                category: "newsletter",
+                needsReply: false,
+                reason: "Newsletter — Bibliothèque municipale de Lyon",
+            };
+        }
+
         return {
             category: "bibliotheque",
             needsReply: false,

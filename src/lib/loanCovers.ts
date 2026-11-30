@@ -10,10 +10,15 @@
  * dans le navigateur, comme les autres mémoires de l'application.
  */
 
+import { initialBooks, initialExpos, initialMovies } from "@/lib/initialCultureData";
+import type { BookItem, ExpoItem, MovieItem } from "@/types";
+
 const STORAGE_KEY = "assistantPerso.loanCovers.v1";
 const META_STORAGE_KEY = "assistantPerso.loanMeta.v1";
 const EXTENSIONS_STORAGE_KEY = "assistantPerso.loanExtensions.v1";
 const DUE_OVERRIDES_STORAGE_KEY = "assistantPerso.loanDueOverrides.v1";
+const VALIDATED_STORAGE_KEY = "assistantPerso.loanValidated.v1";
+const CULTURE_STORAGE_KEY = "assistantPerso.culture.v1";
 
 export interface LoanMetaOverride {
     title?: string;
@@ -223,6 +228,89 @@ export function saveLoanMetaOverrides(overrides: Record<string, LoanMetaOverride
         window.localStorage.setItem(META_STORAGE_KEY, JSON.stringify(overrides));
     } catch {
         // Stockage indisponible : la modification reste valable pour la session.
+    }
+}
+
+export function loadValidatedLoans(): Record<string, boolean> {
+    if (typeof window === "undefined") return {};
+    try {
+        const raw = window.localStorage.getItem(VALIDATED_STORAGE_KEY);
+        if (!raw) return {};
+        const parsed = JSON.parse(raw) as unknown;
+        if (!parsed || typeof parsed !== "object") return {};
+        const result: Record<string, boolean> = {};
+        for (const [key, value] of Object.entries(parsed as Record<string, unknown>)) {
+            if (value === true) result[key] = true;
+        }
+        return result;
+    } catch {
+        return {};
+    }
+}
+
+export function saveValidatedLoans(validated: Record<string, boolean>): void {
+    if (typeof window === "undefined") return;
+    try {
+        window.localStorage.setItem(VALIDATED_STORAGE_KEY, JSON.stringify(validated));
+    } catch {
+        // Stockage indisponible : la validation reste valable pour la session.
+    }
+}
+
+export interface CultureBookInput {
+    title: string;
+    author: string | null;
+    coverUrl?: string | null;
+    dueDate?: string | null;
+}
+
+/**
+ * Ajoute un ou plusieurs livres validés dans le module Culture (`assistantPerso.culture.v1`),
+ * en évitant les doublons sur le titre normalisé. Retourne le nombre de livres ajoutés.
+ */
+export function addBooksToCulture(items: CultureBookInput[]): number {
+    if (typeof window === "undefined" || items.length === 0) return 0;
+    try {
+        const raw = window.localStorage.getItem(CULTURE_STORAGE_KEY);
+        let stored: { books: BookItem[]; movies: MovieItem[]; expos: ExpoItem[] } = {
+            books: [...initialBooks],
+            movies: [...initialMovies],
+            expos: [...initialExpos],
+        };
+        if (raw) {
+            const parsed = JSON.parse(raw) as Partial<typeof stored>;
+            stored = {
+                books: Array.isArray(parsed.books) ? parsed.books : [...initialBooks],
+                movies: Array.isArray(parsed.movies) ? parsed.movies : [...initialMovies],
+                expos: Array.isArray(parsed.expos) ? parsed.expos : [...initialExpos],
+            };
+        }
+
+        const existingTitles = new Set(stored.books.map((b) => normalize(b.title)));
+        let added = 0;
+
+        for (const item of items) {
+            const cleanTitle = item.title.trim();
+            if (!cleanTitle) continue;
+            const norm = normalize(cleanTitle);
+            if (existingTitles.has(norm)) continue;
+            existingTitles.add(norm);
+
+            stored.books.unshift({
+                id: `book-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+                title: cleanTitle,
+                author: item.author?.trim() || "Auteur inconnu",
+                coverUrl: item.coverUrl?.trim() || undefined,
+                status: "reading",
+                notes: item.dueDate ? `BM Lyon — À rendre le ${item.dueDate}` : "BM Lyon",
+            });
+            added += 1;
+        }
+
+        window.localStorage.setItem(CULTURE_STORAGE_KEY, JSON.stringify(stored));
+        return added;
+    } catch {
+        return 0;
     }
 }
 

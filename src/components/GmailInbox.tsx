@@ -50,20 +50,23 @@ import {
 } from "@/lib/trackingMemory";
 import { getAiHeaders, getLaPosteHeaders } from "@/lib/aiClient";
 import {
+    addBooksToCulture,
     coverSrc,
     loadCoverOverrides,
     loadLoanDueOverrides,
     loadLoanExtensions,
     loadLoanMetaOverrides,
+    loadValidatedLoans,
     loanCoverKey,
     lookupBook,
     saveCoverOverrides,
     saveLoanDueOverrides,
     saveLoanExtensions,
     saveLoanMetaOverrides,
+    saveValidatedLoans,
     titleCase,
 } from "@/lib/loanCovers";
-import type { BookLookup, LoanMetaOverride } from "@/lib/loanCovers";
+import type { BookLookup, CultureBookInput, LoanMetaOverride } from "@/lib/loanCovers";
 
 type GmailCategory =
     | "personnel"
@@ -226,8 +229,8 @@ type Filter =
 
 const PAGE_SIZE = 80;
 const MAX_MESSAGES = 2000;
-const INBOX_CACHE_KEY = "assistantPerso.inboxCache.v1";
-const DETAIL_CACHE_KEY = "assistantPerso.detailCache.v2";
+const INBOX_CACHE_KEY = "assistantPerso.inboxCache.v2";
+const DETAIL_CACHE_KEY = "assistantPerso.detailCache.v3";
 const INVOICE_BATCH_CHUNK = 5;
 
 function formatDate(iso: string): string {
@@ -306,6 +309,10 @@ interface LoanCardProps {
     /** Indique si le prêt a déjà été prolongé de 3 semaines. */
     extended?: boolean;
     onExtend?: () => void;
+    /** Indique si le livre a déjà été validé dans Culture. */
+    validated?: boolean;
+    onValidate?: (info: CultureBookInput) => void;
+    onResolvedInfo?: (info: CultureBookInput) => void;
     selected?: boolean;
     onToggleSelect?: () => void;
 }
@@ -321,6 +328,9 @@ const LoanCard: React.FC<LoanCardProps> = ({
     onSaveDueDate,
     extended = false,
     onExtend,
+    validated = false,
+    onValidate,
+    onResolvedInfo,
     selected = false,
     onToggleSelect,
 }) => {
@@ -372,6 +382,16 @@ const LoanCard: React.FC<LoanCardProps> = ({
     const coverUrl = coverSrc(rawCover);
     const searching = lookup === null && !override;
     const tone = dueTone(effectiveDueDate);
+
+    useEffect(() => {
+        if (!onResolvedInfo) return;
+        onResolvedInfo({
+            title: displayTitle,
+            author: displayAuthor,
+            coverUrl: coverUrl ?? rawCover,
+            dueDate: effectiveDueDate,
+        });
+    }, [displayTitle, displayAuthor, coverUrl, rawCover, effectiveDueDate, onResolvedInfo]);
 
     return (
         <div className="relative pt-10 flex flex-col">
@@ -561,17 +581,44 @@ const LoanCard: React.FC<LoanCardProps> = ({
                         )}
                     </div>
                 </form>
-            ) : !extended && effectiveDueDate && onExtend ? (
-                <div className="relative z-10 p-1.5 flex items-center border-t border-amber-200/70">
-                    <button
-                        type="button"
-                        onClick={onExtend}
-                        title="Prolonger de 3 semaines (+21 jours)"
-                        className="flex-1 flex items-center justify-center gap-1 px-2 py-1 rounded-lg text-[9px] font-bold text-emerald-700 hover:bg-emerald-50 transition-all"
-                    >
-                        <CalendarPlus className="h-3 w-3" />
-                        <span>Prolonger</span>
-                    </button>
+            ) : (!extended && effectiveDueDate && onExtend) || onValidate ? (
+                <div className="relative z-10 p-1.5 flex items-center gap-1 border-t border-amber-200/70">
+                    {!extended && effectiveDueDate && onExtend && (
+                        <button
+                            type="button"
+                            onClick={onExtend}
+                            title="Prolonger de 3 semaines (+21 jours)"
+                            className="flex-1 flex items-center justify-center gap-1 px-1.5 py-1 rounded-lg text-[9px] font-bold text-emerald-700 hover:bg-emerald-50 transition-all"
+                        >
+                            <CalendarPlus className="h-3 w-3 shrink-0" />
+                            <span>Prolonger</span>
+                        </button>
+                    )}
+                    {onValidate && (
+                        validated ? (
+                            <span className="flex-1 inline-flex items-center justify-center gap-1 px-1.5 py-1 rounded-lg text-[9px] font-bold text-indigo-700 bg-indigo-50/80">
+                                <CheckCircle2 className="h-3 w-3 shrink-0" />
+                                <span>Culture</span>
+                            </span>
+                        ) : (
+                            <button
+                                type="button"
+                                onClick={() =>
+                                    onValidate({
+                                        title: displayTitle,
+                                        author: displayAuthor,
+                                        coverUrl: coverUrl ?? rawCover,
+                                        dueDate: effectiveDueDate,
+                                    })
+                                }
+                                title="Valider et ajouter dans Culture"
+                                className="flex-1 flex items-center justify-center gap-1 px-1.5 py-1 rounded-lg text-[9px] font-bold text-indigo-700 hover:bg-indigo-50 transition-all"
+                            >
+                                <Check className="h-3 w-3 shrink-0" />
+                                <span>Valider</span>
+                            </button>
+                        )
+                    )}
                 </div>
             ) : null}
         </div>
@@ -1100,8 +1147,10 @@ export const GmailInbox: React.FC<GmailInboxProps> = ({
     const [loanMetaOverrides, setLoanMetaOverrides] = useState<Record<string, LoanMetaOverride>>({});
     const [loanExtensions, setLoanExtensions] = useState<Record<string, boolean>>({});
     const [loanDueOverrides, setLoanDueOverrides] = useState<Record<string, string>>({});
+    const [validatedLoans, setValidatedLoans] = useState<Record<string, boolean>>({});
     const [selectedLoans, setSelectedLoans] = useState<Record<string, boolean>>({});
     const [bulkDueDate, setBulkDueDate] = useState("");
+    const loanResolvedRef = useRef<Record<string, CultureBookInput>>({});
     /** Étiquettes renvoyées par le serveur, pour pouvoir revenir en « Automatique ». */
     const rawLabelsRef = useRef<
         Record<number, { category: GmailCategory; needsReply: boolean; reason: string }>
@@ -1287,6 +1336,7 @@ export const GmailInbox: React.FC<GmailInboxProps> = ({
         setLoanMetaOverrides(loadLoanMetaOverrides());
         setLoanExtensions(loadLoanExtensions());
         setLoanDueOverrides(loadLoanDueOverrides());
+        setValidatedLoans(loadValidatedLoans());
     }, []);
 
     // Dossier proposé pour ranger une commande : « Commandes et factures » ou « Commandes/factures » en priorité.
@@ -2643,6 +2693,51 @@ export const GmailInbox: React.FC<GmailInboxProps> = ({
         }
         setLoanDueOverrides(nextDates);
         saveLoanDueOverrides(nextDates);
+    }
+
+    /** Valide un livre et l'ajoute dans le module Culture. */
+    function validateLoanToCulture(key: string, info: CultureBookInput) {
+        const added = addBooksToCulture([info]);
+        const next = { ...validatedLoans, [key]: true };
+        setValidatedLoans(next);
+        saveValidatedLoans(next);
+        setFeedback(
+            added > 0
+                ? `« ${info.title} » ajouté dans Culture.`
+                : `« ${info.title} » est déjà dans Culture.`
+        );
+    }
+
+    /** Valide tous les livres sélectionnés et les ajoute dans le module Culture. */
+    function validateSelectedLoansToCulture(loans: BookLoan[]) {
+        const items: CultureBookInput[] = [];
+        const next = { ...validatedLoans };
+        for (const loan of loans) {
+            const key = loanCoverKey(loan.title, loan.author);
+            const extKey = `${key}|${loan.dueDate ?? ""}`;
+            if (!selectedLoans[extKey]) continue;
+            const resolved = loanResolvedRef.current[extKey];
+            const meta = loanMetaOverrides[key];
+            items.push(
+                resolved ?? {
+                    title: meta?.title ?? titleCase(loan.title),
+                    author: meta?.author ?? (loan.author ? titleCase(loan.author) : null),
+                    coverUrl: coverSrc(coverOverrides[key]),
+                    dueDate: loanDueOverrides[extKey] ?? loan.dueDate,
+                }
+            );
+            next[key] = true;
+        }
+        if (items.length === 0) return;
+        const added = addBooksToCulture(items);
+        setValidatedLoans(next);
+        saveValidatedLoans(next);
+        setSelectedLoans({});
+        setFeedback(
+            added > 0
+                ? `${added} livre${added > 1 ? "s ajoutés" : " ajouté"} dans Culture.`
+                : "Les livres sélectionnés sont déjà dans Culture."
+        );
     }
 
     /** Modifie manuellement la date de retour pour tous les livres sélectionnés. */
@@ -4435,6 +4530,14 @@ export const GmailInbox: React.FC<GmailInboxProps> = ({
                                                         <span>Prolonger (+3 sem.)</span>
                                                     </button>
                                                 )}
+                                                <button
+                                                    type="button"
+                                                    onClick={() => validateSelectedLoansToCulture(detail.loans ?? [])}
+                                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-600 text-white text-[10px] font-bold hover:bg-indigo-700 transition-all"
+                                                >
+                                                    <CheckCircle2 className="h-3 w-3" />
+                                                    <span>Valider dans Culture</span>
+                                                </button>
                                                 <form
                                                     onSubmit={(event) => {
                                                         event.preventDefault();
@@ -4484,6 +4587,11 @@ export const GmailInbox: React.FC<GmailInboxProps> = ({
                                                         onSaveDueDate={(iso) => setLoanDueDate(extensionKey, iso)}
                                                         extended={Boolean(loanExtensions[extensionKey])}
                                                         onExtend={() => extendLoan(extensionKey, effectiveDueDate)}
+                                                        validated={Boolean(validatedLoans[key])}
+                                                        onValidate={(info) => validateLoanToCulture(key, info)}
+                                                        onResolvedInfo={(info) => {
+                                                            loanResolvedRef.current[extensionKey] = info;
+                                                        }}
                                                         selected={Boolean(selectedLoans[extensionKey])}
                                                         onToggleSelect={() =>
                                                             setSelectedLoans((prev) => ({
