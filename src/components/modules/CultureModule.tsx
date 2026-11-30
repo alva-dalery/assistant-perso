@@ -510,7 +510,49 @@ export const CultureModule: React.FC = () => {
                 const raw = window.localStorage.getItem(STORAGE_KEY);
                 if (raw) {
                     const parsed = JSON.parse(raw) as Partial<StoredCulture>;
-                    if (Array.isArray(parsed.books)) setBooks(parsed.books);
+                    let loadedBooks = Array.isArray(parsed.books) ? parsed.books : null;
+
+                    // Nettoyage ponctuel du livre « Le RN contre les français » (et ses entrées associées)
+                    const cleanupFlag = "assistantPerso.cleanup.rnBook.v1";
+                    if (loadedBooks && !window.localStorage.getItem(cleanupFlag)) {
+                        const isTarget = (value: string) =>
+                            value
+                                .toLowerCase()
+                                .normalize("NFD")
+                                .replace(/[\u0300-\u036f]/g, "")
+                                .includes("rn contre les francais");
+                        loadedBooks = loadedBooks.filter((b) => !isTarget(b.title));
+                        window.localStorage.setItem(
+                            STORAGE_KEY,
+                            JSON.stringify({
+                                books: loadedBooks,
+                                movies: Array.isArray(parsed.movies) ? parsed.movies : initialMovies,
+                                expos: Array.isArray(parsed.expos) ? parsed.expos : initialExpos,
+                            })
+                        );
+                        for (const extraKey of [
+                            "assistantPerso.loanCovers.v1",
+                            "assistantPerso.loanMeta.v1",
+                            "assistantPerso.loanValidated.v1",
+                        ]) {
+                            const extraRaw = window.localStorage.getItem(extraKey);
+                            if (!extraRaw) continue;
+                            const extraParsed = JSON.parse(extraRaw) as Record<string, unknown>;
+                            let changed = false;
+                            for (const k of Object.keys(extraParsed)) {
+                                if (isTarget(k)) {
+                                    delete extraParsed[k];
+                                    changed = true;
+                                }
+                            }
+                            if (changed) {
+                                window.localStorage.setItem(extraKey, JSON.stringify(extraParsed));
+                            }
+                        }
+                        window.localStorage.setItem(cleanupFlag, "1");
+                    }
+
+                    if (loadedBooks) setBooks(loadedBooks);
                     if (Array.isArray(parsed.movies)) setMovies(parsed.movies);
                     if (Array.isArray(parsed.expos)) setExpos(parsed.expos);
                 }
