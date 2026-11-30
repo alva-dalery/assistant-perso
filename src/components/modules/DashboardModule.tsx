@@ -390,6 +390,7 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({
   const [selectedEmailUid, setSelectedEmailUid] = useState<number | null>(null);
   const [parcels, setParcels] = useState<SavedParcel[]>([]);
   const [libraryBooks, setLibraryBooks] = useState<BookItem[]>([]);
+  const [readingBooks, setReadingBooks] = useState<BookItem[]>([]);
   const [openParcel, setOpenParcel] = useState<number | null>(null);
   const [editingParcelUid, setEditingParcelUid] = useState<number | null>(null);
   const [editParcelNumber, setEditParcelNumber] = useState("");
@@ -415,16 +416,19 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({
         }
         const parsed = JSON.parse(raw) as { books?: BookItem[] };
         const items = Array.isArray(parsed.books) ? parsed.books : [];
+        const isLib = (b: BookItem) => Boolean(b.library || b.notes?.startsWith("BM Lyon"));
         const borrowed = items
-          .filter((b) => Boolean(b.library || b.notes?.startsWith("BM Lyon")))
+          .filter(isLib)
           .sort((a, b) => {
             const da = a.dueDate ?? a.notes?.match(/(\d{4}-\d{2}-\d{2})/)?.[1] ?? "9999-12-31";
             const db = b.dueDate ?? b.notes?.match(/(\d{4}-\d{2}-\d{2})/)?.[1] ?? "9999-12-31";
             return da.localeCompare(db);
           });
         setLibraryBooks(borrowed);
+        setReadingBooks(items.filter((b) => b.status === "reading" && !isLib(b)));
       } catch {
         setLibraryBooks([]);
+        setReadingBooks([]);
       }
     };
     syncLibraryBooks();
@@ -1130,8 +1134,8 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({
                 </button>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-                {libraryBooks.slice(0, 6).map((book) => {
+              <div className="grid grid-cols-3 sm:grid-cols-6 md:grid-cols-8 lg:grid-cols-10 gap-2.5">
+                {libraryBooks.map((book) => {
                   const due = book.dueDate ?? book.notes?.match(/(\d{4}-\d{2}-\d{2})/)?.[1] ?? null;
                   const days = due
                     ? Math.ceil((new Date(`${due}T23:59:59`).getTime() - Date.now()) / 86_400_000)
@@ -1142,7 +1146,6 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({
                     ? new Date(`${due}T12:00:00`).toLocaleDateString("fr-FR", {
                         day: "2-digit",
                         month: "short",
-                        year: "numeric",
                       })
                     : null;
 
@@ -1151,38 +1154,41 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({
                       key={book.id}
                       type="button"
                       onClick={() => onNavigate("culture")}
-                      className="flex items-center gap-2.5 p-2 rounded-xl bg-white border border-amber-200/70 hover:border-amber-400 text-left transition-all"
+                      title={`${book.title}${formattedDue ? ` — À rendre le ${formattedDue}` : ""}`}
+                      aria-label={book.title}
+                      className={`group relative aspect-[2/3] rounded-lg overflow-hidden bg-white shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all ${
+                        overdue
+                          ? "ring-2 ring-rose-500"
+                          : soon
+                            ? "ring-2 ring-amber-500"
+                            : "ring-1 ring-black/10"
+                      }`}
                     >
                       {book.coverUrl ? (
                         // eslint-disable-next-line @next/next/no-img-element
                         <img
                           src={book.coverUrl}
                           alt={book.title}
-                          className="h-11 w-8 rounded object-cover shrink-0 bg-slate-100"
+                          className="h-full w-full object-cover"
                         />
                       ) : (
-                        <div className="h-11 w-8 rounded bg-amber-100 flex items-center justify-center shrink-0">
-                          <Library className="h-3.5 w-3.5 text-amber-700" />
+                        <div className="h-full w-full bg-amber-100 flex items-center justify-center">
+                          <Library className="h-5 w-5 text-amber-700" />
                         </div>
                       )}
-                      <div className="min-w-0 flex-1">
-                        <p className="text-xs font-bold text-slate-900 truncate">{book.title}</p>
-                        <p className="text-[10px] text-slate-500 truncate">{book.author}</p>
-                        {formattedDue && (
-                          <p
-                            className={`inline-flex items-center gap-1 text-[10px] font-bold mt-0.5 ${
-                              overdue
-                                ? "text-rose-600"
-                                : soon
-                                  ? "text-amber-700"
-                                  : "text-slate-500"
-                            }`}
-                          >
-                            <ArrowRight className="h-2.5 w-2.5" />
-                            <span>{formattedDue}</span>
-                          </p>
-                        )}
-                      </div>
+                      {formattedDue && (
+                        <span
+                          className={`absolute bottom-1 right-1 px-1.5 py-0.5 rounded text-[9px] font-bold text-white shadow ${
+                            overdue
+                              ? "bg-rose-600/90"
+                              : soon
+                                ? "bg-amber-600/90"
+                                : "bg-slate-900/75"
+                          }`}
+                        >
+                          {formattedDue}
+                        </span>
+                      )}
                     </button>
                   );
                 })}
@@ -1190,6 +1196,57 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({
             </div>
           );
         })()}
+
+        {/* LIVRES EN COURS DE LECTURE */}
+        {readingBooks.length > 0 && (
+          <div className="bg-white rounded-2xl border border-slate-200/80 p-4 space-y-3 shadow-sm">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Library className="h-4 w-4 text-indigo-600" />
+                <h3 className="text-sm font-extrabold text-slate-900 tracking-tight">
+                  En cours de lecture
+                </h3>
+                <span className="text-[11px] font-bold bg-indigo-600 text-white px-2 py-0.5 rounded-full">
+                  {readingBooks.length}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => onNavigate("culture")}
+                className="inline-flex items-center gap-1 text-[11px] font-bold text-indigo-700 hover:text-indigo-900 hover:underline"
+              >
+                <span>Voir dans Culture</span>
+                <ArrowRight className="h-3 w-3" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-3 sm:grid-cols-6 md:grid-cols-8 lg:grid-cols-10 gap-2.5">
+              {readingBooks.map((book) => (
+                <button
+                  key={book.id}
+                  type="button"
+                  onClick={() => onNavigate("culture")}
+                  title={book.title}
+                  aria-label={book.title}
+                  className="aspect-[2/3] rounded-lg overflow-hidden bg-slate-100 ring-1 ring-black/10 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all"
+                >
+                  {book.coverUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={book.coverUrl}
+                      alt={book.title}
+                      className="h-full w-full object-cover"
+                    />
+                  ) : (
+                    <div className="h-full w-full bg-indigo-50 flex items-center justify-center">
+                      <Library className="h-5 w-5 text-indigo-500" />
+                    </div>
+                  )}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
 
         {/* COLIS EN COURS */}
         {parcels.length > 0 && (
