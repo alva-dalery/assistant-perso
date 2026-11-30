@@ -1435,7 +1435,7 @@ export default function Home() {
       />
 
       {/* Main Full-Width Stage */}
-      <div className="flex-1 flex flex-col min-w-0 min-h-0 md:h-full overflow-hidden w-full">
+      <div className="flex-1 flex flex-col min-w-0 min-h-0 md:h-full overflow-hidden w-full pt-[60px] md:pt-0">
         {/* Module Canvas */}
         <main
           ref={mainScrollRef}

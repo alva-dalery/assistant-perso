@@ -209,8 +209,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   return (
     <>
-      {/* Mobile Sticky Top Bar (retracted menu by default + Back button) */}
-      <div className="md:hidden sticky top-0 z-40 w-full bg-[#FAF8F2]/95 backdrop-blur-md border-b border-slate-200/80 px-3.5 py-2.5 flex items-center justify-between gap-2 select-none">
+      {/* Mobile Fixed Top Bar (retracted menu by default + Back button, always visible on scroll) */}
+      <div className="md:hidden fixed top-0 inset-x-0 z-40 bg-[#FAF8F2]/95 backdrop-blur-md border-b border-slate-200/80 px-3.5 py-2.5 pt-[max(0.625rem,env(safe-area-inset-top))] flex items-center justify-between gap-2 select-none shadow-xs">
         <div className="flex items-center gap-2 min-w-0">
           {canGoBack || currentModule !== "dashboard" || focusMode ? (
             <button
