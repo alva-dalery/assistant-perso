@@ -64,6 +64,8 @@ import type {
 
 export default function Home() {
   const [currentModule, setCurrentModule] = useState<ModuleType>("dashboard");
+  const [moduleHistory, setModuleHistory] = useState<ModuleType[]>(["dashboard"]);
+  const mainScrollRef = useRef<HTMLElement | null>(null);
   const [appState, setAppState] = useState<AppState>(() => getSsrInitialAppState());
   const [isHydrated, setIsHydrated] = useState(false);
   const hydratedRef = useRef(false);
@@ -78,6 +80,92 @@ export default function Home() {
   const [commandHistory, setCommandHistory] = useState<CommandHistoryEntry[]>([]);
   const appStateRef = useRef<AppState>(appState);
   appStateRef.current = appState;
+
+  const navigateToModule = useCallback(
+    (mod: ModuleType) => {
+      if (appStateRef.current.user.focusMode) {
+        setAppState((prev) => ({
+          ...prev,
+          user: { ...prev.user, focusMode: false },
+        }));
+      }
+      setCurrentModule((prev) => {
+        if (prev === mod) return prev;
+        setModuleHistory((hist) =>
+          hist[hist.length - 1] === mod ? hist : [...hist, mod].slice(-20)
+        );
+        if (typeof window !== "undefined") {
+          const url =
+            mod === "dashboard" ? window.location.pathname : `?module=${encodeURIComponent(mod)}`;
+          window.history.pushState({ module: mod }, "", url);
+        }
+        return mod;
+      });
+      if (typeof window !== "undefined") {
+        mainScrollRef.current?.scrollTo({ top: 0, behavior: "smooth" });
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
+    },
+    []
+  );
+
+  const handleGoBack = useCallback(() => {
+    if (appStateRef.current.user.focusMode) {
+      setAppState((prev) => ({
+        ...prev,
+        user: { ...prev.user, focusMode: false },
+      }));
+      return;
+    }
+    setModuleHistory((hist) => {
+      const nextHist = hist.length > 1 ? hist.slice(0, -1) : ["dashboard" as ModuleType];
+      const target = nextHist[nextHist.length - 1] ?? "dashboard";
+      setCurrentModule(target);
+      if (typeof window !== "undefined") {
+        const url =
+          target === "dashboard"
+            ? window.location.pathname
+            : `?module=${encodeURIComponent(target)}`;
+        window.history.replaceState({ module: target }, "", url);
+        mainScrollRef.current?.scrollTo({ top: 0, behavior: "smooth" });
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
+      return nextHist;
+    });
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const param = new URLSearchParams(window.location.search).get("module") as ModuleType | null;
+    if (param && param in MODULE_LABELS) {
+      setCurrentModule(param);
+      setModuleHistory(param === "dashboard" ? ["dashboard"] : ["dashboard", param]);
+      window.history.replaceState({ module: param }, "", window.location.href);
+    } else {
+      window.history.replaceState({ module: "dashboard" }, "", window.location.pathname);
+    }
+
+    const onPopState = (event: PopStateEvent) => {
+      const stateMod = (event.state as { module?: ModuleType } | null)?.module;
+      const urlMod = new URLSearchParams(window.location.search).get("module") as ModuleType | null;
+      const target: ModuleType =
+        stateMod && stateMod in MODULE_LABELS
+          ? stateMod
+          : urlMod && urlMod in MODULE_LABELS
+            ? urlMod
+            : "dashboard";
+      setCurrentModule(target);
+      setModuleHistory((hist) => {
+        const idx = hist.lastIndexOf(target);
+        if (idx >= 0) return hist.slice(0, idx + 1);
+        return target === "dashboard" ? ["dashboard"] : ["dashboard", target];
+      });
+      mainScrollRef.current?.scrollTo({ top: 0, behavior: "smooth" });
+    };
+
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, []);
 
   // Aperçu Gmail en direct (badge + Dashboard)
   const [liveEmails, setLiveEmails] = useState<LiveEmailSummary[]>([]);
@@ -1312,14 +1400,16 @@ export default function Home() {
     <div className="min-h-screen md:h-screen md:overflow-hidden w-full bg-[#FAF8F2] flex flex-col md:flex-row font-sans selection:bg-[#f7b5d5] selection:text-slate-900 overflow-x-hidden">
       {/* Toast notification */}
       {toastMessage && (
-        <div className="fixed bottom-6 right-6 z-50 bg-[#121316] text-white font-bold px-4 py-2.5 rounded-full shadow-2xl text-xs flex items-center gap-2.5 animate-in fade-in slide-in-from-bottom-4 duration-200">
-          <span className="text-[#f7da64]">✓</span>
-          <span>{toastMessage}</span>
+        <div className="fixed bottom-4 left-4 right-4 md:left-auto md:bottom-6 md:right-6 z-50 bg-[#121316] text-white font-bold px-4 py-2.5 rounded-2xl md:rounded-full shadow-2xl text-xs flex items-center justify-between md:justify-start gap-2.5 animate-in fade-in slide-in-from-bottom-4 duration-200">
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="text-[#f7da64] shrink-0">✓</span>
+            <span className="truncate">{toastMessage}</span>
+          </div>
           {toastUndoId && (
             <button
               type="button"
               onClick={() => handleUndoCommand(toastUndoId)}
-              className="ml-1 px-2.5 py-0.5 rounded-full bg-[#f7b5d5] text-[#121316] hover:bg-white transition-colors font-bold"
+              className="ml-1 px-2.5 py-1 md:py-0.5 rounded-full bg-[#f7b5d5] text-[#121316] hover:bg-white transition-colors font-bold shrink-0"
             >
               Annuler
             </button>
@@ -1330,7 +1420,7 @@ export default function Home() {
       {/* Charcoal Sidebar */}
       <Sidebar
         currentModule={currentModule}
-        onSelectModule={setCurrentModule}
+        onSelectModule={navigateToModule}
         pendingEmailsCount={pendingEmailsCount}
         urgentDisputesCount={urgentDisputesCount}
         undoableHistoryCount={undoableHistoryCount}
@@ -1340,12 +1430,17 @@ export default function Home() {
         focusMode={appState.user.focusMode}
         onToggleFocusMode={handleToggleFocusMode}
         onOpenBrainDump={() => setIsBrainDumpOpen(true)}
+        canGoBack={moduleHistory.length > 1 || currentModule !== "dashboard" || appState.user.focusMode}
+        onGoBack={handleGoBack}
       />
 
       {/* Main Full-Width Stage */}
       <div className="flex-1 flex flex-col min-w-0 min-h-0 md:h-full overflow-hidden w-full">
         {/* Module Canvas */}
-        <main className="flex-1 min-h-0 overflow-y-auto px-4 md:px-8 pt-4 md:pt-6 pb-10 w-full">
+        <main
+          ref={mainScrollRef}
+          className="flex-1 min-h-0 overflow-y-auto px-3.5 md:px-8 pt-3 md:pt-6 pb-12 w-full"
+        >
           {appState.user.focusMode ? (
             <FocusModeView
               onExit={() =>
@@ -1363,11 +1458,7 @@ export default function Home() {
               onToggleProjectTask={handleToggleProjectTask}
               onToggleReminder={handleToggleReminder}
               onNavigate={(mod) => {
-                setAppState((prev) => ({
-                  ...prev,
-                  user: { ...prev.user, focusMode: false },
-                }));
-                setCurrentModule(mod);
+                navigateToModule(mod);
               }}
             />
           ) : (
@@ -1390,7 +1481,7 @@ export default function Home() {
                   onAddReminder={handleAddReminder}
                   onToggleReminder={handleToggleReminder}
                   onDeleteReminder={handleDeleteReminder}
-                  onNavigate={setCurrentModule}
+                  onNavigate={navigateToModule}
                   onExecuteAssistantAction={handleBrainDumpAction}
                   onSetMood={(mood: MoodState) =>
                     setAppState((prev) => ({
@@ -1567,7 +1658,7 @@ export default function Home() {
                     entries={commandHistory}
                     onUndoEntry={handleUndoCommand}
                     onClearHistory={handleClearHistory}
-                    onNavigate={setCurrentModule}
+                    onNavigate={navigateToModule}
                   />
                 </div>
               )}

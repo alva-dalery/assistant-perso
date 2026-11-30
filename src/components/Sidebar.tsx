@@ -24,7 +24,10 @@ import {
   Laptop,
   AppWindow,
   HeartHandshake,
+  Menu,
+  ArrowLeft,
 } from "lucide-react";
+import { MODULE_LABELS } from "@/lib/history";
 import type { ModuleType, EnergyLevel, GlobalSearchResult } from "@/types";
 
 const FILTER_TAGS = [
@@ -52,6 +55,8 @@ interface SidebarProps {
   focusMode: boolean;
   onToggleFocusMode: () => void;
   onOpenBrainDump: () => void;
+  canGoBack?: boolean;
+  onGoBack?: () => void;
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({
@@ -66,8 +71,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
   focusMode,
   onToggleFocusMode,
   onOpenBrainDump,
+  canGoBack = false,
+  onGoBack,
 }) => {
   const [collapsed, setCollapsed] = useState(false);
+  const [mobileOpen, setMobileOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [activeFilter, setActiveFilter] = useState<string>("Tous");
   const [isSearchOpen, setIsSearchOpen] = useState(false);
@@ -189,12 +197,95 @@ export const Sidebar: React.FC<SidebarProps> = ({
     },
   ];
 
+  const handleSelect = (mod: ModuleType) => {
+    onSelectModule(mod);
+    setMobileOpen(false);
+  };
+
+  const currentTitle = focusMode
+    ? "Mode Focus"
+    : MODULE_LABELS[currentModule] || "Alfred";
+  const hasAlerts = pendingEmailsCount > 0 || urgentDisputesCount > 0;
+
   return (
-    <aside
-      className={`${
-        collapsed ? "md:w-20" : "md:w-60"
-      } w-full bg-[#121316] text-slate-300 rounded-[2.2rem] p-3.5 md:p-4 flex flex-col justify-between shrink-0 select-none shadow-xl relative my-3 md:ml-3 md:h-[calc(100vh-1.5rem)] transition-all duration-200`}
-    >
+    <>
+      {/* Mobile Sticky Top Bar (retracted menu by default + Back button) */}
+      <div className="md:hidden sticky top-0 z-40 w-full bg-[#FAF8F2]/95 backdrop-blur-md border-b border-slate-200/80 px-3.5 py-2.5 flex items-center justify-between gap-2 select-none">
+        <div className="flex items-center gap-2 min-w-0">
+          {canGoBack || currentModule !== "dashboard" || focusMode ? (
+            <button
+              type="button"
+              onClick={() => {
+                setMobileOpen(false);
+                onGoBack?.();
+              }}
+              aria-label="Revenir en arrière"
+              className="h-9 px-3 rounded-full bg-[#121316] text-white text-xs font-bold flex items-center gap-1.5 shrink-0 shadow-sm active:scale-95 transition-transform"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              <span>Retour</span>
+            </button>
+          ) : (
+            <div className="flex items-end gap-1.5 pl-1 shrink-0">
+              <span className="font-logo text-2xl font-bold tracking-wide text-[#121316] leading-none">
+                Alfred
+              </span>
+              <span className="h-2 w-2 rounded-full bg-[#f7b5d5] mb-0.5" />
+            </div>
+          )}
+
+          {(currentModule !== "dashboard" || focusMode) && (
+            <span className="text-sm font-extrabold text-slate-900 truncate">
+              {currentTitle}
+            </span>
+          )}
+        </div>
+
+        <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => {
+              setMobileOpen(false);
+              onOpenBrainDump();
+            }}
+            aria-label="Brain Dump"
+            title="Brain Dump"
+            className="h-9 w-9 rounded-full bg-[#f7da64] text-[#121316] flex items-center justify-center shadow-sm active:scale-95 transition-transform"
+          >
+            <PlusCircle className="h-4 w-4" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setMobileOpen(true)}
+            aria-label="Ouvrir le menu"
+            className="h-9 px-3 rounded-full bg-[#121316] text-white text-xs font-bold flex items-center gap-1.5 relative shadow-sm active:scale-95 transition-transform"
+          >
+            <Menu className="h-4 w-4" />
+            <span>Menu</span>
+            {hasAlerts && (
+              <span className="h-2 w-2 rounded-full bg-[#f7b5d5]" />
+            )}
+          </button>
+        </div>
+      </div>
+
+      {/* Mobile Drawer Backdrop */}
+      {mobileOpen && (
+        <div
+          className="md:hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px]"
+          onClick={() => setMobileOpen(false)}
+          aria-hidden="true"
+        />
+      )}
+
+      <aside
+        className={`${
+          collapsed ? "md:w-20" : "md:w-60"
+        } fixed inset-y-0 left-0 z-50 w-[84vw] max-w-[300px] ${
+          mobileOpen ? "translate-x-0" : "-translate-x-full"
+        } md:translate-x-0 md:static bg-[#121316] text-slate-300 rounded-r-[2rem] md:rounded-[2.2rem] p-3.5 md:p-4 flex flex-col justify-between shrink-0 select-none shadow-2xl md:shadow-xl md:my-3 md:ml-3 h-dvh md:h-[calc(100vh-1.5rem)] transition-transform md:transition-all duration-200 ease-out`}
+      >
       {/* Brand Header + Quick Controls + Search + Scrollable Nav */}
       <div className="flex flex-col min-h-0 flex-1">
         <div className="flex items-center justify-between px-2 pt-1 pb-3 border-b border-slate-800/80 relative shrink-0">
@@ -211,6 +302,16 @@ export const Sidebar: React.FC<SidebarProps> = ({
               <span className="h-2 w-2 rounded-full bg-[#f7b5d5] ml-0.5 mb-2" />
             </div>
           )}
+
+          {/* Close button on mobile */}
+          <button
+            type="button"
+            onClick={() => setMobileOpen(false)}
+            aria-label="Fermer le menu"
+            className="md:hidden h-8 w-8 rounded-full bg-white/10 text-slate-200 hover:bg-white/20 flex items-center justify-center"
+          >
+            <X className="h-4 w-4" />
+          </button>
 
           {/* Collapse toggle */}
           <button
@@ -235,7 +336,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             <div className="flex items-center justify-between gap-1.5 px-1">
               <button
                 type="button"
-                onClick={() => onSelectModule("parametres")}
+                onClick={() => handleSelect("parametres")}
                 className={`h-8 flex-1 rounded-xl flex items-center justify-center transition-colors ${
                   currentModule === "parametres"
                     ? "bg-[#f7b5d5] text-[#121316]"
@@ -249,7 +350,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
               <button
                 type="button"
-                onClick={() => onSelectModule("emails")}
+                onClick={() => handleSelect("emails")}
                 className={`h-8 flex-1 rounded-xl flex items-center justify-center transition-colors relative ${
                   currentModule === "emails"
                     ? "bg-[#f7b5d5] text-[#121316]"
@@ -266,7 +367,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
               <button
                 type="button"
-                onClick={() => onSelectModule("historique")}
+                onClick={() => handleSelect("historique")}
                 className={`h-8 flex-1 rounded-xl flex items-center justify-center transition-colors relative ${
                   currentModule === "historique"
                     ? "bg-[#f7b5d5] text-[#121316]"
@@ -283,7 +384,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
               <button
                 type="button"
-                onClick={() => onSelectModule("parametres")}
+                onClick={() => handleSelect("parametres")}
                 className="h-8 flex-1 rounded-xl bg-slate-900/90 text-slate-300 hover:bg-white/10 hover:text-white flex items-center justify-center transition-colors"
                 title="Réglages"
                 aria-label="Réglages"
@@ -320,7 +421,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                       handleClearSearch();
                       searchInputRef.current?.blur();
                     } else if (e.key === "Enter" && filteredResults.length > 0) {
-                      onSelectModule(filteredResults[0].module);
+                      handleSelect(filteredResults[0].module);
                       handleClearSearch();
                     }
                   }}
@@ -382,7 +483,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                             type="button"
                             onMouseDown={(e) => {
                               e.preventDefault();
-                              onSelectModule(item.module);
+                              handleSelect(item.module);
                               handleClearSearch();
                             }}
                             className="w-full text-left px-2.5 py-1.5 rounded-xl hover:bg-slate-50 flex items-center justify-between gap-2 transition-colors"
@@ -452,11 +553,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
             return (
               <button
                 key={item.id}
-                onClick={() => onSelectModule(item.id)}
+                onClick={() => handleSelect(item.id)}
                 title={item.label}
                 className={`w-full flex items-center ${
                   collapsed ? "justify-center px-2" : "justify-between px-3"
-                } py-1.5 rounded-xl text-xs font-medium transition-all ${
+                } py-2 md:py-1.5 rounded-xl text-xs font-medium transition-all ${
                   isActive
                     ? "text-[#f7b5d5] font-bold bg-white/5 shadow-sm"
                     : "text-slate-400 hover:text-slate-100 hover:bg-white/5"
@@ -496,11 +597,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
           )}
 
           <button
-            onClick={onToggleFocusMode}
+            onClick={() => {
+              onToggleFocusMode();
+              setMobileOpen(false);
+            }}
             title="Mode Focus"
             className={`w-full flex items-center ${
               collapsed ? "justify-center px-2" : "justify-between px-3"
-            } py-1.5 rounded-xl text-xs font-medium transition-all ${
+            } py-2 md:py-1.5 rounded-xl text-xs font-medium transition-all ${
               focusMode
                 ? "bg-[#f7b5d5] text-[#121316] font-bold"
                 : "text-slate-400 hover:text-slate-100 hover:bg-white/5"
@@ -514,22 +618,25 @@ export const Sidebar: React.FC<SidebarProps> = ({
           </button>
 
           <button
-            onClick={onOpenBrainDump}
+            onClick={() => {
+              onOpenBrainDump();
+              setMobileOpen(false);
+            }}
             title="Brain Dump"
             className={`w-full flex items-center ${
               collapsed ? "justify-center px-2" : "gap-2.5 px-3"
-            } py-1.5 rounded-xl text-xs font-medium text-slate-400 hover:text-slate-100 hover:bg-white/5 transition-all`}
+            } py-2 md:py-1.5 rounded-xl text-xs font-medium text-slate-400 hover:text-slate-100 hover:bg-white/5 transition-all`}
           >
             <PlusCircle className="h-4 w-4 text-[#f7da64] shrink-0" />
             {!collapsed && <span>Brain Dump</span>}
           </button>
 
           <button
-            onClick={() => onSelectModule("historique")}
+            onClick={() => handleSelect("historique")}
             title="Historique des commandes"
             className={`w-full flex items-center ${
               collapsed ? "justify-center px-2" : "justify-between px-3"
-            } py-1.5 rounded-xl text-xs font-medium transition-all ${
+            } py-2 md:py-1.5 rounded-xl text-xs font-medium transition-all ${
               currentModule === "historique"
                 ? "text-[#f7b5d5] font-bold bg-white/5"
                 : "text-slate-400 hover:text-slate-100 hover:bg-white/5"
@@ -553,11 +660,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
           </button>
 
           <button
-            onClick={() => onSelectModule("parametres")}
+            onClick={() => handleSelect("parametres")}
             title="Paramètres"
             className={`w-full flex items-center ${
               collapsed ? "justify-center px-2" : "gap-2.5 px-3"
-            } py-1.5 rounded-xl text-xs font-medium transition-all ${
+            } py-2 md:py-1.5 rounded-xl text-xs font-medium transition-all ${
               currentModule === "parametres"
                 ? "text-[#f7b5d5] font-bold bg-white/5"
                 : "text-slate-400 hover:text-slate-100 hover:bg-white/5"
@@ -623,6 +730,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           {energy === "low" ? "B" : energy === "medium" ? "M" : "H"}
         </button>
       )}
-    </aside>
+      </aside>
+    </>
   );
 };
