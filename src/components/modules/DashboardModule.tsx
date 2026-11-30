@@ -401,10 +401,10 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({
   const [refreshingParcelUid, setRefreshingParcelUid] = useState<number | null>(null);
   const [parcelErrors, setParcelErrors] = useState<Record<number, string>>({});
 
-  // Calendrier réel dynamique (hydraté côté client pour éviter toute divergence UTC SSR / navigateur)
+  // Calendrier réel dynamique (valeur initiale déterministe pour le SSR, puis synchronisée côté client)
   const [todayStr, setTodayStr] = useState<string>("");
   const [selectedDate, setSelectedDate] = useState<string>("");
-  const [viewMonth, setViewMonth] = useState<Date | null>(null);
+  const [viewMonth, setViewMonth] = useState<Date>(() => new Date(2026, 10, 1));
 
   useEffect(() => {
     const syncLibraryBooks = () => {
@@ -445,7 +445,7 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({
     const today = todayDateString();
     setTodayStr(today);
     setSelectedDate((prev) => prev || today);
-    setViewMonth((prev) => prev || new Date(now.getFullYear(), now.getMonth(), 1));
+    setViewMonth(new Date(now.getFullYear(), now.getMonth(), 1));
   }, []);
 
   // Formulaire rapide "+ Ajouter un rappel"
@@ -557,7 +557,6 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({
 
   // Grille du mois calendrier
   const calendarCells = useMemo(() => {
-    if (!viewMonth) return [];
     const year = viewMonth.getFullYear();
     const month = viewMonth.getMonth();
     const firstDayWeekday = (new Date(year, month, 1).getDay() + 6) % 7; // Lundi=0
@@ -608,12 +607,10 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({
     [reminders, selectedDate]
   );
 
-  const monthLabel = viewMonth
-    ? viewMonth.toLocaleDateString("fr-FR", {
-        month: "long",
-        year: "numeric",
-      })
-    : "Calendrier";
+  const monthLabel = viewMonth.toLocaleDateString("fr-FR", {
+    month: "long",
+    year: "numeric",
+  });
 
   const selectedDayLabel = useMemo(() => {
     if (!selectedDate) return "Aujourd'hui";
@@ -1615,15 +1612,13 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({
       </div>
 
       {/* RIGHT SIDE PANEL: Calendrier réel & Rappels */}
-      <div className="xl:col-span-4 bg-white/85 backdrop-blur-md rounded-[2.2rem] p-6 border border-slate-200/80 space-y-5 shadow-sm">
+      <div className="xl:col-span-4 xl:self-start bg-white/85 backdrop-blur-md rounded-[2.2rem] p-6 border border-slate-200/80 space-y-5 shadow-sm">
         <div>
           <div className="flex items-center justify-between mb-4">
             <button
               type="button"
               onClick={() =>
-                setViewMonth((d) =>
-                  d ? new Date(d.getFullYear(), d.getMonth() - 1, 1) : null
-                )
+                setViewMonth((d) => new Date(d.getFullYear(), d.getMonth() - 1, 1))
               }
               aria-label="Mois précédent"
               className="h-7 w-7 rounded-full bg-slate-100 flex items-center justify-center text-slate-700 hover:bg-slate-200"
@@ -1645,9 +1640,7 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({
             <button
               type="button"
               onClick={() =>
-                setViewMonth((d) =>
-                  d ? new Date(d.getFullYear(), d.getMonth() + 1, 1) : null
-                )
+                setViewMonth((d) => new Date(d.getFullYear(), d.getMonth() + 1, 1))
               }
               aria-label="Mois suivant"
               className="h-7 w-7 rounded-full bg-slate-100 flex items-center justify-center text-slate-700 hover:bg-slate-200"
