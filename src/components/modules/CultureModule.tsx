@@ -426,7 +426,21 @@ export const CultureModule: React.FC = () => {
                 found.authors.length > 0
                     ? found.authors.join(", ")
                     : parsedAuthor || "Auteur inconnu";
-            const resolvedCover = coverSrc(found.covers[0]) ?? undefined;
+
+            let resolvedCover: string | undefined;
+            for (const candidate of found.covers) {
+                const proxied = coverSrc(candidate);
+                if (!proxied) continue;
+                try {
+                    const check = await fetch(proxied);
+                    if (check.ok) {
+                        resolvedCover = proxied;
+                        break;
+                    }
+                } catch {
+                    // essayer la couverture suivante
+                }
+            }
 
             setBooks((previous) => [
                 {

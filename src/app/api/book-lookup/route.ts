@@ -24,6 +24,7 @@ const BLOCKED_IMAGE_DOMAINS = [
     "123rf.com",
     "depositphotos.com",
     "ytimg.com",
+    "img.lisez.com",
 ];
 
 function normalize(value: string): string {
@@ -688,8 +689,20 @@ export async function GET(request: Request) {
         }
     }
 
-    // Si un ISBN a été trouvé via les couvertures mais que l'auteur manque encore, interroger la BnF par ISBN
-    if (result.authors.length === 0) {
+    // Phase 2 : si moins de 2 couvertures ou métadonnées manquantes, recherche d'images sur internet (DuckDuckGo Images)
+    if (result.covers.length < 2) {
+        const searchTitle = result.title ?? mainTitle;
+        const searchAuthor = result.authors[0] ?? cleanAuthor;
+        try {
+            const ddg = await duckDuckGoImageLookup(searchTitle, searchAuthor);
+            result = mergeLookups(result, ddg);
+        } catch {
+            // Source indisponible ou expirée.
+        }
+    }
+
+    // Si un ISBN a été trouvé via les couvertures mais que le titre ou l'auteur manque encore, interroger la BnF par ISBN
+    if (result.authors.length === 0 || !result.title) {
         const isbnFromCover = result.covers
             .map((c) => c.match(/(97[89]\d{10})/)?.[1])
             .find((v): v is string => Boolean(v));
@@ -700,18 +713,6 @@ export async function GET(request: Request) {
             } catch {
                 // Source indisponible ou expirée.
             }
-        }
-    }
-
-    // Phase 2 : si moins de 2 couvertures, recherche d'images sur internet (DuckDuckGo Images)
-    if (result.covers.length < 2) {
-        const searchTitle = result.title ?? mainTitle;
-        const searchAuthor = result.authors[0] ?? cleanAuthor;
-        try {
-            const ddg = await duckDuckGoImageLookup(searchTitle, searchAuthor);
-            result = mergeLookups(result, ddg);
-        } catch {
-            // Source indisponible ou expirée.
         }
     }
 
