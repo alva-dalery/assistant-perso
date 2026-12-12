@@ -98,7 +98,7 @@ interface GmailPoolState {
         folders: GmailFolder[];
         fetchedAt: number;
     } | null;
-    messageCache: Map<number, { detail: GmailMessageDetail; fetchedAt: number }>;
+    messageCache: Map<string, { detail: GmailMessageDetail; fetchedAt: number }>;
 }
 
 const globalForGmail = globalThis as typeof globalThis & {
@@ -123,7 +123,12 @@ function invalidateGmailCache(uid?: number, invalidateFolders = false): void {
     const pool = getGmailPool();
     pool.inboxCache = null;
     if (typeof uid === "number") {
-        pool.messageCache.delete(uid);
+        pool.messageCache.delete(`INBOX:${uid}`);
+        for (const key of pool.messageCache.keys()) {
+            if (key.endsWith(`:${uid}`)) {
+                pool.messageCache.delete(key);
+            }
+        }
     }
     if (invalidateFolders) {
         pool.foldersCache = null;
@@ -212,13 +217,14 @@ async function withPooledImap<T>(fn: (client: ImapFlow) => Promise<T>): Promise<
 }
 
 /**
- * Ouvre INBOX en lecture seule via la connexion IMAP mutualisée.
+ * Ouvre un dossier IMAP en lecture seule via la connexion IMAP mutualisée.
  */
-async function withInbox<T>(
+async function withMailbox<T>(
+    mailboxName: string,
     fn: (client: ImapFlow, exists: number) => Promise<T>
 ): Promise<T> {
     return withPooledImap(async (client) => {
-        const lock = await client.getMailboxLock("INBOX", { readOnly: true });
+        const lock = await client.getMailboxLock(mailboxName, { readOnly: true });
         try {
             const mailbox = client.mailbox;
             const exists = mailbox && typeof mailbox === "object" ? mailbox.exists : 0;
@@ -227,6 +233,15 @@ async function withInbox<T>(
             lock.release();
         }
     });
+}
+
+/**
+ * Ouvre INBOX en lecture seule via la connexion IMAP mutualisée.
+ */
+async function withInbox<T>(
+    fn: (client: ImapFlow, exists: number) => Promise<T>
+): Promise<T> {
+    return withMailbox("INBOX", fn);
 }
 
 /* ------------------------------------------------------------------ */
@@ -1714,6 +1729,8 @@ export function classifyMessage(
 
 export interface GmailMessageSummary extends GmailClassification {
     uid: number;
+    /** Dossier IMAP si différent de INBOX (ex. `# PERSO/Bibliothèque`). */
+    mailbox?: string;
     subject: string;
     fromName: string;
     fromEmail: string;
@@ -2327,21 +2344,74 @@ export async function listInbox(
         };
     }
 
-    const result = await withInbox(async (client, exists) => {
-        if (exists === 0) return { messages: [], total: 0 };
+    const result = await withPooledImap(async (client) => {
+        const inboxMessages: GmailMessageSummary[] = [];
+        let inboxTotal = 0;
 
-        const start = Math.max(1, exists - limit + 1);
-        const messages: GmailMessageSummary[] = [];
-        for await (const message of client.fetch(`${start}:*`, {
-            envelope: true,
-            internalDate: true,
-            flags: true,
-            headers: HEADERS_TO_FETCH,
-        })) {
-            messages.push(toSummary(message));
+        const inboxLock = await client.getMailboxLock("INBOX", { readOnly: true });
+        try {
+            const mailbox = client.mailbox;
+            inboxTotal = mailbox && typeof mailbox === "object" ? mailbox.exists : 0;
+            if (inboxTotal > 0) {
+                const start = Math.max(1, inboxTotal - limit + 1);
+                for await (const message of client.fetch(`${start}:*`, {
+                    envelope: true,
+                    internalDate: true,
+                    flags: true,
+                    headers: HEADERS_TO_FETCH,
+                })) {
+                    inboxMessages.push(toSummary(message));
+                }
+            }
+        } finally {
+            inboxLock.release();
         }
-        messages.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
-        return { messages, total: exists };
+
+        // Lire aussi le dossier Bibliothèque (ex. `# PERSO/Bibliothèque`) pour ne pas perdre
+        // les reçus de prêts déjà rangés hors de la boîte de réception.
+        try {
+            const boxes = await client.list();
+            const bibBox = boxes.find((b) => {
+                const norm = b.path
+                    .toLowerCase()
+                    .normalize("NFD")
+                    .replace(/[\u0300-\u036f]/g, "");
+                return /(?:^|\/)bibliotheque$/i.test(norm);
+            });
+            if (bibBox) {
+                const bibLock = await client.getMailboxLock(bibBox.path, { readOnly: true });
+                try {
+                    const mailbox = client.mailbox;
+                    const bibExists = mailbox && typeof mailbox === "object" ? mailbox.exists : 0;
+                    if (bibExists > 0) {
+                        const bibStart = Math.max(1, bibExists - 20 + 1);
+                        const seenKeys = new Set(
+                            inboxMessages.map((m) => `${m.subject.toLowerCase()}|${m.date.slice(0, 16)}`)
+                        );
+                        for await (const message of client.fetch(`${bibStart}:*`, {
+                            envelope: true,
+                            internalDate: true,
+                            flags: true,
+                            headers: HEADERS_TO_FETCH,
+                        })) {
+                            const summary = toSummary(message);
+                            const dedupKey = `${summary.subject.toLowerCase()}|${summary.date.slice(0, 16)}`;
+                            if (!seenKeys.has(dedupKey)) {
+                                inboxMessages.push({ ...summary, mailbox: bibBox.path });
+                                seenKeys.add(dedupKey);
+                            }
+                        }
+                    }
+                } finally {
+                    bibLock.release();
+                }
+            }
+        } catch {
+            // Si le dossier Bibliothèque est inaccessible, on retourne simplement INBOX
+        }
+
+        inboxMessages.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+        return { messages: inboxMessages, total: inboxTotal };
     });
 
     pool.inboxCache = {
@@ -2353,7 +2423,7 @@ export async function listInbox(
     return result;
 }
 
-export async function getMessage(uid: number): Promise<GmailMessageDetail> {
+export async function getMessage(uid: number, mailbox?: string): Promise<GmailMessageDetail> {
     if (!isGmailConfigured()) {
         throw new Error("Gmail n'est pas configuré.");
     }
@@ -2361,13 +2431,15 @@ export async function getMessage(uid: number): Promise<GmailMessageDetail> {
         throw new Error("Identifiant de message invalide.");
     }
 
+    const targetMailbox = mailbox?.trim() || "INBOX";
+    const cacheKey = `${targetMailbox}:${uid}`;
     const pool = getGmailPool();
-    const cached = pool.messageCache.get(uid);
+    const cached = pool.messageCache.get(cacheKey);
     if (cached && Date.now() - cached.fetchedAt < MESSAGE_CACHE_TTL_MS) {
         return cached.detail;
     }
 
-    const detail = await withInbox(async (client) => {
+    const detail = await withMailbox(targetMailbox, async (client) => {
         const message = await client.fetchOne(
             String(uid),
             {
@@ -2485,6 +2557,7 @@ export async function getMessage(uid: number): Promise<GmailMessageDetail> {
 
         return {
             ...base,
+            ...(targetMailbox !== "INBOX" ? { mailbox: targetMailbox } : {}),
             ...trackingUpgrade,
             to: addressList(envelope?.to),
             cc: addressList(envelope?.cc),
@@ -2507,11 +2580,11 @@ export async function getMessage(uid: number): Promise<GmailMessageDetail> {
 
     if (pool.messageCache.size >= MESSAGE_CACHE_MAX) {
         const oldestKey = pool.messageCache.keys().next().value;
-        if (typeof oldestKey === "number") {
+        if (typeof oldestKey === "string") {
             pool.messageCache.delete(oldestKey);
         }
     }
-    pool.messageCache.set(uid, { detail, fetchedAt: Date.now() });
+    pool.messageCache.set(cacheKey, { detail, fetchedAt: Date.now() });
     return detail;
 }
 

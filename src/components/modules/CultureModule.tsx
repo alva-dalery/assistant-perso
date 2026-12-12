@@ -10,16 +10,28 @@ import {
     ExternalLink,
     Film,
     Library,
+    Link2,
     Loader2,
     MapPin,
     PenLine,
+    Play,
     Plus,
     Search,
     Trash2,
     X,
 } from "lucide-react";
-import type { BookItem, CultureStatus, ExpoItem, MovieItem } from "@/types";
+import type {
+    BookItem,
+    CultureStatus,
+    DriveVideoItem,
+    DriveVideoKind,
+    ExpoItem,
+    MediaKind,
+    MediaPlatform,
+    MovieItem,
+} from "@/types";
 import { initialBooks, initialExpos, initialMovies } from "@/lib/initialCultureData";
+import { initialDriveVideos } from "@/lib/driveVideosData";
 import { coverSrc, lookupBook } from "@/lib/loanCovers";
 
 const STORAGE_KEY = "assistantPerso.culture.v1";
@@ -31,9 +43,87 @@ const BOOK_STATUS_LABEL: Record<CultureStatus, string> = {
 };
 
 const MOVIE_STATUS_LABEL: Record<CultureStatus, string> = {
-    wishlist: "À voir",
+    wishlist: "À regarder",
     reading: "En cours",
-    owned: "Ma collection",
+    owned: "Déjà vu",
+};
+
+const MEDIA_KIND_LABEL: Record<MediaKind, string> = {
+    film: "Film",
+    serie: "Série",
+    documentaire: "Documentaire",
+    reportage: "Reportage",
+    video: "Vidéo",
+};
+
+const MEDIA_PLATFORM_LABEL: Record<MediaPlatform, string> = {
+    youtube: "YouTube",
+    arte: "ARTE",
+    francetv: "France TV",
+    tf1: "TF1+",
+    autre: "Autre",
+};
+
+const MEDIA_PLATFORM_STYLE: Record<MediaPlatform, string> = {
+    youtube: "bg-red-600/90 text-white",
+    arte: "bg-orange-500/95 text-white",
+    francetv: "bg-sky-600/95 text-white",
+    tf1: "bg-indigo-600/95 text-white",
+    autre: "bg-slate-800/90 text-white",
+};
+
+function detectPlatformFromUrl(raw: string): MediaPlatform | undefined {
+    const trimmed = raw.trim();
+    if (!trimmed) return undefined;
+    try {
+        const host = new URL(trimmed).hostname.toLowerCase();
+        if (host === "youtu.be" || host.endsWith("youtube.com") || host.endsWith("youtube-nocookie.com")) {
+            return "youtube";
+        }
+        if (host.endsWith("arte.tv")) return "arte";
+        if (host.endsWith("france.tv") || host.endsWith("francetvinfo.fr")) return "francetv";
+        if (host.endsWith("tf1.fr")) return "tf1";
+        return "autre";
+    } catch {
+        return undefined;
+    }
+}
+
+/** Logo vectoriel net pour chaque plateforme vidéo supportée. */
+const PlatformLogo: React.FC<{ platform: MediaPlatform; className?: string }> = ({
+    platform,
+    className = "h-3.5 w-3.5",
+}) => {
+    switch (platform) {
+        case "youtube":
+            return (
+                <svg viewBox="0 0 24 24" aria-hidden="true" className={className} fill="currentColor">
+                    <path d="M23.5 6.2a3 3 0 0 0-2.1-2.1C19.5 3.5 12 3.5 12 3.5s-7.5 0-9.4.6A3 3 0 0 0 .5 6.2 31.3 31.3 0 0 0 0 12a31.3 31.3 0 0 0 .5 5.8 3 3 0 0 0 2.1 2.1c1.9.6 9.4.6 9.4.6s7.5 0 9.4-.6a3 3 0 0 0 2.1-2.1A31.3 31.3 0 0 0 24 12a31.3 31.3 0 0 0-.5-5.8ZM9.6 15.6V8.4l6.3 3.6-6.3 3.6Z" />
+                </svg>
+            );
+        case "arte":
+            return (
+                <svg viewBox="0 0 24 24" aria-hidden="true" className={className} fill="currentColor">
+                    <rect x="2" y="5" width="20" height="14" rx="3" fill="none" stroke="currentColor" strokeWidth="2" />
+                    <path d="M6.5 14.8V9.2h1.6v1.1c.4-.8 1.1-1.2 2-1.2v1.6h-.4c-1 0-1.6.6-1.6 1.7v2.4H6.5Zm7.2-5.6c1.9 0 3.2 1.2 3.2 3v.6h-4.7c.2.8.8 1.3 1.8 1.3.7 0 1.3-.2 1.7-.6l.9 1c-.6.6-1.5 1-2.7 1-1.9 0-3.3-1.2-3.3-3.1 0-1.9 1.4-3.2 3.1-3.2Zm-1.5 2.4h3.1c-.1-.8-.7-1.2-1.5-1.2s-1.4.4-1.6 1.2Z" />
+                </svg>
+            );
+        case "francetv":
+            return (
+                <svg viewBox="0 0 24 24" aria-hidden="true" className={className} fill="currentColor">
+                    <circle cx="6.5" cy="12" r="2.8" />
+                    <path d="M12.2 6.8h3v2.3h2.1v2.2h-2.1v3.4c0 .9.4 1.3 1.2 1.3.4 0 .7-.1 1-.2v2.1c-.5.2-1.1.3-1.8.3-2 0-3.4-1.1-3.4-3.3v-3.6h-1.4V9.1h1.4V6.8Z" />
+                </svg>
+            );
+        case "tf1":
+            return (
+                <svg viewBox="0 0 24 24" aria-hidden="true" className={className} fill="currentColor">
+                    <path d="M2 7h7v2.2H6.7V17H4.3V9.2H2V7Zm8.2 0h5.4v2.1h-3v1.9h2.6v2h-2.6V17h-2.4V7Zm6.8 1.7 2.2-1.7h1.9v10h-2.4V9.9l-1.7 1.2V8.7Z" />
+                </svg>
+            );
+        default:
+            return <Link2 className={className} />;
+    }
 };
 
 const STATUS_STYLE: Record<CultureStatus, string> = {
@@ -102,22 +192,58 @@ const Cover: React.FC<{
     url?: string;
     title: string;
     className?: string;
-}> = ({ url, title, className = "" }) => {
+    adaptivePortrait?: boolean;
+}> = ({ url, title, className = "", adaptivePortrait = false }) => {
     const [broken, setBroken] = useState(false);
+    const [isPortrait, setIsPortrait] = useState(false);
+    const imgRef = useRef<HTMLImageElement | null>(null);
+
+    const checkOrientation = (img: HTMLImageElement | null) => {
+        if (!adaptivePortrait || !img) return;
+        if (img.naturalWidth > 0 && img.naturalHeight > 0) {
+            setIsPortrait(img.naturalWidth / img.naturalHeight < 0.95);
+        }
+    };
+
+    useEffect(() => {
+        setBroken(false);
+        setIsPortrait(false);
+        if (imgRef.current?.complete) {
+            checkOrientation(imgRef.current);
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [url, adaptivePortrait]);
 
     return (
         <div
             className={`relative overflow-hidden bg-gradient-to-br from-slate-800 via-slate-700 to-slate-900 ${className}`}
         >
             {url && !broken ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                    src={url}
-                    alt={`Couverture de ${title}`}
-                    loading="lazy"
-                    onError={() => setBroken(true)}
-                    className="h-full w-full object-cover"
-                />
+                <>
+                    {adaptivePortrait && isPortrait && (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                            src={url}
+                            alt=""
+                            aria-hidden="true"
+                            className="absolute inset-0 h-full w-full scale-125 object-cover blur-2xl saturate-125 brightness-95"
+                        />
+                    )}
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                        ref={imgRef}
+                        src={url}
+                        alt={`Couverture de ${title}`}
+                        loading="lazy"
+                        onLoad={(e) => checkOrientation(e.currentTarget)}
+                        onError={() => setBroken(true)}
+                        className={
+                            adaptivePortrait && isPortrait
+                                ? "relative z-10 h-full w-full object-contain drop-shadow-[0_6px_18px_rgba(0,0,0,0.45)]"
+                                : "h-full w-full object-cover"
+                        }
+                    />
+                </>
             ) : (
                 <div className="flex h-full w-full items-center justify-center p-3 text-center text-[11px] font-bold leading-snug text-white/90">
                     {title}
@@ -466,20 +592,36 @@ const RegularBookCard: React.FC<{
     );
 };
 
+const DRIVE_VIDEOS_SEEN_KEY = "assistantPerso.driveVideosSeen.v1";
+
+const DRIVE_KIND_LABEL: Record<DriveVideoKind, string> = {
+    film: "Film",
+    serie: "Série",
+    documentaire: "Documentaire",
+};
+
 export const CultureModule: React.FC = () => {
-    const [tab, setTab] = useState<"expos" | "books" | "movies">("books");
+    const [tab, setTab] = useState<"expos" | "books" | "movies" | "videos">("movies");
     const [books, setBooks] = useState<BookItem[]>(initialBooks);
     const [movies, setMovies] = useState<MovieItem[]>(initialMovies);
     const [expos, setExpos] = useState<ExpoItem[]>(initialExpos);
+    const [driveVideos, setDriveVideos] = useState<DriveVideoItem[]>(initialDriveVideos);
 
     const [bookFilter, setBookFilter] = useState<"all" | CultureStatus | "library">("all");
     const [selectedLibraryBooks, setSelectedLibraryBooks] = useState<Record<string, boolean>>({});
     const [bulkLibraryDueDate, setBulkLibraryDueDate] = useState("");
     const [movieFilter, setMovieFilter] = useState<"all" | CultureStatus>("all");
+    const [movieKindFilter, setMovieKindFilter] = useState<"all" | MediaKind>("all");
+    const [moviePlatformFilter, setMoviePlatformFilter] = useState<"all" | MediaPlatform>("all");
+    const [driveStatusFilter, setDriveStatusFilter] = useState<"all" | "unseen" | "seen">("all");
+    const [driveKindFilter, setDriveKindFilter] = useState<"all" | DriveVideoKind>("all");
+    const [driveSearch, setDriveSearch] = useState("");
     const [cityFilter, setCityFilter] = useState("");
 
     const [feedback, setFeedback] = useState<string | null>(null);
     const [loaded, setLoaded] = useState(false);
+    const skipNextRemoteCultureSyncRef = useRef(false);
+    const remoteCultureTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
     // Formulaires
     const [showBookForm, setShowBookForm] = useState(false);
@@ -488,12 +630,28 @@ export const CultureModule: React.FC = () => {
     const [bookSearching, setBookSearching] = useState(false);
 
     const [showMovieForm, setShowMovieForm] = useState(false);
+    const [editingMovieId, setEditingMovieId] = useState<string | null>(null);
+    const [movieLink, setMovieLink] = useState("");
+    const [movieKind, setMovieKind] = useState<MediaKind>("film");
+    const [moviePlatform, setMoviePlatform] = useState<MediaPlatform | "">("");
     const [movieTitle, setMovieTitle] = useState("");
     const [movieDirector, setMovieDirector] = useState("");
     const [movieYear, setMovieYear] = useState("");
+    const [movieDuration, setMovieDuration] = useState("");
     const [movieCover, setMovieCover] = useState("");
+    const [movieNotes, setMovieNotes] = useState("");
     const [movieStatus, setMovieStatus] = useState<CultureStatus>("wishlist");
     const [movieSearching, setMovieSearching] = useState(false);
+    const [movieLinkSearching, setMovieLinkSearching] = useState(false);
+    const lastLookedUpUrlRef = useRef<string>("");
+    const autoFilledMovieRef = useRef<{
+        title?: string;
+        director?: string;
+        cover?: string;
+        kind?: MediaKind;
+        year?: string;
+        duration?: string;
+    }>({});
 
     const [showExpoForm, setShowExpoForm] = useState(false);
     const [expoTitle, setExpoTitle] = useState("");
@@ -560,23 +718,42 @@ export const CultureModule: React.FC = () => {
                 // stockage indisponible : on garde les données de démarrage
             }
         };
+        const handleCultureUpdated = (event: Event) => {
+            const detail = (event as CustomEvent<{ remote?: boolean }> | undefined)?.detail;
+            if (detail?.remote) {
+                skipNextRemoteCultureSyncRef.current = true;
+            }
+            readFromStorage();
+        };
         readFromStorage();
         setLoaded(true);
 
-        window.addEventListener("assistantPerso:cultureUpdated", readFromStorage);
-        return () => window.removeEventListener("assistantPerso:cultureUpdated", readFromStorage);
+        window.addEventListener("assistantPerso:cultureUpdated", handleCultureUpdated);
+        return () => window.removeEventListener("assistantPerso:cultureUpdated", handleCultureUpdated);
     }, []);
 
     useEffect(() => {
         if (!loaded) return;
+        const payload: StoredCulture = { books, movies, expos };
         try {
-            window.localStorage.setItem(
-                STORAGE_KEY,
-                JSON.stringify({ books, movies, expos } satisfies StoredCulture)
-            );
+            window.localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
         } catch {
             // quota / navigation privée : on ignore
         }
+
+        if (skipNextRemoteCultureSyncRef.current) {
+            skipNextRemoteCultureSyncRef.current = false;
+            return;
+        }
+
+        if (remoteCultureTimerRef.current) clearTimeout(remoteCultureTimerRef.current);
+        remoteCultureTimerRef.current = setTimeout(() => {
+            fetch("/api/state?key=culture", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ state: payload }),
+            }).catch(() => {});
+        }, 700);
     }, [loaded, books, movies, expos]);
 
     useEffect(() => {
@@ -597,8 +774,18 @@ export const CultureModule: React.FC = () => {
         [books, libraryBooks, bookFilter]
     );
     const filteredMovies = useMemo(
-        () => (movieFilter === "all" ? movies : movies.filter((movie) => movie.status === movieFilter)),
-        [movies, movieFilter]
+        () =>
+            movies.filter((movie) => {
+                if (movieFilter !== "all" && movie.status !== movieFilter) return false;
+                const kind = movie.kind ?? "film";
+                if (movieKindFilter !== "all" && kind !== movieKindFilter) return false;
+                if (moviePlatformFilter !== "all") {
+                    const platform = movie.platform ?? detectPlatformFromUrl(movie.link ?? "") ?? "autre";
+                    if (platform !== moviePlatformFilter) return false;
+                }
+                return true;
+            }),
+        [movies, movieFilter, movieKindFilter, moviePlatformFilter]
     );
     const filteredExpos = useMemo(() => {
         const city = cityFilter.trim().toLowerCase();
@@ -608,6 +795,53 @@ export const CultureModule: React.FC = () => {
                 expo.city.toLowerCase().includes(city) || expo.venue.toLowerCase().includes(city)
         );
     }, [expos, cityFilter]);
+
+    const filteredDriveVideos = useMemo(() => {
+        const query = driveSearch.trim().toLowerCase();
+        return driveVideos.filter((video) => {
+            if (driveStatusFilter === "unseen" && video.seen) return false;
+            if (driveStatusFilter === "seen" && !video.seen) return false;
+            if (driveKindFilter !== "all" && video.kind !== driveKindFilter) return false;
+            if (query && !video.title.toLowerCase().includes(query)) return false;
+            return true;
+        });
+    }, [driveVideos, driveStatusFilter, driveKindFilter, driveSearch]);
+
+    useEffect(() => {
+        try {
+            const raw = window.localStorage.getItem(DRIVE_VIDEOS_SEEN_KEY);
+            if (!raw) return;
+            const seenMap = JSON.parse(raw) as Record<string, boolean>;
+            setDriveVideos(
+                initialDriveVideos.map((v) =>
+                    typeof seenMap[v.id] === "boolean" ? { ...v, seen: seenMap[v.id] } : v
+                )
+            );
+        } catch {
+            // stockage indisponible
+        }
+    }, []);
+
+    const toggleDriveVideoSeen = (id: string) => {
+        setDriveVideos((previous) => {
+            const next = previous.map((item) =>
+                item.id === id ? { ...item, seen: !item.seen } : item
+            );
+            try {
+                const overrides: Record<string, boolean> = {};
+                for (const item of next) {
+                    const initial = initialDriveVideos.find((d) => d.id === item.id);
+                    if (initial && initial.seen !== item.seen) {
+                        overrides[item.id] = item.seen;
+                    }
+                }
+                window.localStorage.setItem(DRIVE_VIDEOS_SEEN_KEY, JSON.stringify(overrides));
+            } catch {
+                // ignore
+            }
+            return next;
+        });
+    };
 
     const addBookSmart = async () => {
         const raw = bookQuery.trim();
@@ -686,30 +920,220 @@ export const CultureModule: React.FC = () => {
         }
     };
 
-    const addMovie = () => {
-        if (!movieTitle.trim()) {
-            setFeedback("Indiquez au moins le titre du film.");
-            return;
-        }
-        setMovies((previous) => [
-            {
-                id: newId("movie"),
-                title: movieTitle.trim(),
-                director: movieDirector.trim() || undefined,
-                year: movieYear.trim() || undefined,
-                coverUrl: movieCover.trim() || undefined,
-                status: movieStatus,
-            },
-            ...previous,
-        ]);
+    const resetMovieForm = () => {
+        setEditingMovieId(null);
+        setMovieLink("");
+        setMovieKind("film");
+        setMoviePlatform("");
         setMovieTitle("");
         setMovieDirector("");
         setMovieYear("");
+        setMovieDuration("");
         setMovieCover("");
+        setMovieNotes("");
         setMovieStatus("wishlist");
+        lastLookedUpUrlRef.current = "";
+        autoFilledMovieRef.current = {};
         setShowMovieForm(false);
-        setFeedback("Film ajouté.");
     };
+
+    const startEditMovie = (movie: MovieItem) => {
+        setEditingMovieId(movie.id);
+        setMovieLink(movie.link ?? "");
+        setMovieKind(movie.kind ?? "film");
+        setMoviePlatform(movie.platform ?? detectPlatformFromUrl(movie.link ?? "") ?? "");
+        setMovieTitle(movie.title);
+        setMovieDirector(movie.director ?? "");
+        setMovieYear(movie.year ?? "");
+        setMovieDuration(movie.duration ?? "");
+        setMovieCover(movie.coverUrl ?? "");
+        setMovieNotes(movie.notes ?? "");
+        setMovieStatus(movie.status);
+        lastLookedUpUrlRef.current = movie.link?.trim() ?? "";
+        autoFilledMovieRef.current = {};
+        setShowMovieForm(true);
+    };
+
+    const addMovie = () => {
+        if (!movieTitle.trim()) {
+            setFeedback("Indiquez au moins le titre.");
+            return;
+        }
+        const resolvedPlatform =
+            moviePlatform || (movieLink.trim() ? detectPlatformFromUrl(movieLink) : undefined);
+
+        const payload: Omit<MovieItem, "id"> = {
+            title: movieTitle.trim(),
+            kind: movieKind,
+            platform: resolvedPlatform,
+            link: movieLink.trim() || undefined,
+            director: movieDirector.trim() || undefined,
+            year: movieYear.trim() || undefined,
+            duration: movieDuration.trim() || undefined,
+            coverUrl: movieCover.trim() || undefined,
+            notes: movieNotes.trim() || undefined,
+            status: movieStatus,
+        };
+
+        if (editingMovieId) {
+            setMovies((previous) =>
+                previous.map((item) => (item.id === editingMovieId ? { ...item, ...payload } : item))
+            );
+            resetMovieForm();
+            setFeedback("Fiche mise à jour.");
+            return;
+        }
+
+        setMovies((previous) => [
+            {
+                id: newId("movie"),
+                ...payload,
+            },
+            ...previous,
+        ]);
+        resetMovieForm();
+        setFeedback(`${MEDIA_KIND_LABEL[movieKind]} ajouté.`);
+    };
+
+    const lookupMovieFromLink = async (overrideUrl?: string, silent = false) => {
+        const raw = (overrideUrl ?? movieLink).trim();
+        if (!raw) {
+            if (!silent) setFeedback("Collez d'abord le lien de la vidéo ou du replay.");
+            return;
+        }
+
+        lastLookedUpUrlRef.current = raw;
+        setMovieLinkSearching(true);
+        try {
+            const response = await fetch(`/api/video-lookup?url=${encodeURIComponent(raw)}`);
+            const data = (await response.json()) as {
+                platform?: MediaPlatform;
+                kind?: MediaKind;
+                title?: string | null;
+                author?: string | null;
+                imageUrl?: string | null;
+                duration?: string | null;
+                releaseDate?: string | null;
+                blocked?: boolean;
+                error?: string;
+            };
+
+            if (!response.ok) {
+                if (!silent) setFeedback(data.error ?? "Lien invalide.");
+                return;
+            }
+
+            if (data.platform) {
+                setMoviePlatform(data.platform);
+            }
+
+            const prevAuto = autoFilledMovieRef.current;
+            const nextAuto: {
+                title?: string;
+                director?: string;
+                cover?: string;
+                kind?: MediaKind;
+                year?: string;
+                duration?: string;
+            } = {};
+
+            const forceRefresh = !silent;
+
+            if (data.kind) {
+                setMovieKind((current) => {
+                    if (forceRefresh || current === "film" || current === prevAuto.kind) {
+                        nextAuto.kind = data.kind;
+                        return data.kind ?? current;
+                    }
+                    return current;
+                });
+            }
+
+            if (data.title) {
+                setMovieTitle((current) => {
+                    if (forceRefresh || !current.trim() || current === prevAuto.title) {
+                        nextAuto.title = data.title ?? undefined;
+                        return data.title ?? "";
+                    }
+                    return current;
+                });
+            }
+            if (data.author) {
+                setMovieDirector((current) => {
+                    if (forceRefresh || !current.trim() || current === prevAuto.director) {
+                        nextAuto.director = data.author ?? undefined;
+                        return data.author ?? "";
+                    }
+                    return current;
+                });
+            }
+            if (data.releaseDate) {
+                setMovieYear((current) => {
+                    if (forceRefresh || !current.trim() || current === prevAuto.year) {
+                        nextAuto.year = data.releaseDate ?? undefined;
+                        return data.releaseDate ?? "";
+                    }
+                    return current;
+                });
+            }
+            if (data.duration) {
+                setMovieDuration((current) => {
+                    if (forceRefresh || !current.trim() || current === prevAuto.duration) {
+                        nextAuto.duration = data.duration ?? undefined;
+                        return data.duration ?? "";
+                    }
+                    return current;
+                });
+            }
+            if (data.imageUrl) {
+                setMovieCover((current) => {
+                    if (forceRefresh || !current.trim() || current === prevAuto.cover) {
+                        nextAuto.cover = data.imageUrl ?? undefined;
+                        return data.imageUrl ?? "";
+                    }
+                    return current;
+                });
+            }
+            autoFilledMovieRef.current = nextAuto;
+
+            const platformLabel = data.platform ? MEDIA_PLATFORM_LABEL[data.platform] : "la plateforme";
+            if (data.blocked && !data.title && !data.imageUrl) {
+                setFeedback(
+                    `${platformLabel} détecté, mais ce site bloque la lecture automatique. Saisissez le titre et le visuel manuellement.`
+                );
+            } else {
+                setFeedback(`Infos et vignette récupérées depuis ${platformLabel}.`);
+            }
+        } catch {
+            if (!silent) {
+                setFeedback("Impossible de lire ce lien automatiquement. Saisissez les infos manuellement.");
+            }
+        } finally {
+            setMovieLinkSearching(false);
+        }
+    };
+
+    useEffect(() => {
+        if (!showMovieForm) return;
+        const raw = movieLink.trim();
+        if (!raw || raw === lastLookedUpUrlRef.current) return;
+        let isValidPublicUrl = false;
+        try {
+            const parsed = new URL(raw);
+            isValidPublicUrl =
+                (parsed.protocol === "https:" || parsed.protocol === "http:") &&
+                parsed.hostname.includes(".");
+        } catch {
+            isValidPublicUrl = false;
+        }
+        if (!isValidPublicUrl) return;
+
+        const timer = setTimeout(() => {
+            void lookupMovieFromLink(raw, true);
+        }, 350);
+        return () => clearTimeout(timer);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [showMovieForm, movieLink]);
 
     const addExpo = () => {
         if (!expoTitle.trim() || !expoCity.trim()) {
@@ -790,7 +1214,7 @@ export const CultureModule: React.FC = () => {
                         <span>Culture</span>
                     </h3>
                     <p className="text-xs text-slate-500 mt-1">
-                        Expositions près de chez toi, livres et films — rangés par couvertures.
+                        Expositions près de chez toi, livres, films, séries, docus et vidéos à regarder.
                     </p>
                 </div>
 
@@ -802,7 +1226,10 @@ export const CultureModule: React.FC = () => {
                         {books.length} livre{books.length > 1 ? "s" : ""}
                     </span>
                     <span className="px-3 py-1 rounded-full bg-rose-50 text-rose-700 border border-rose-200 font-bold">
-                        {movies.length} film{movies.length > 1 ? "s" : ""}
+                        {movies.length} streaming
+                    </span>
+                    <span className="px-3 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-200 font-bold">
+                        {driveVideos.length} vidéo{driveVideos.length > 1 ? "s" : ""} Drive
                     </span>
                 </div>
             </div>
@@ -817,8 +1244,9 @@ export const CultureModule: React.FC = () => {
             <div className="flex flex-wrap items-center gap-1.5 p-1.5 rounded-2xl bg-slate-100/80 border border-slate-200/60 w-fit">
                 {(
                     [
+                        ["movies", `Streaming (${movies.length})`, Play],
                         ["books", `Livres (${books.length})`, BookOpen],
-                        ["movies", `Films (${movies.length})`, Film],
+                        ["videos", `Vidéos (${driveVideos.length})`, Film],
                         ["expos", `Expositions (${expos.length})`, MapPin],
                     ] as const
                 ).map(([value, label, Icon]) => (
@@ -1081,7 +1509,7 @@ export const CultureModule: React.FC = () => {
                 </div>
             )}
 
-            {/* FILMS */}
+            {/* FILMS & VIDÉOS */}
             {tab === "movies" && (
                 <div className="space-y-4">
                     <div className="flex flex-wrap items-center justify-between gap-3">
@@ -1089,9 +1517,9 @@ export const CultureModule: React.FC = () => {
                             {(
                                 [
                                     ["all", `Tous (${movies.length})`],
-                                    ["wishlist", `À voir (${movies.filter((m) => m.status === "wishlist").length})`],
+                                    ["wishlist", `À regarder (${movies.filter((m) => m.status === "wishlist").length})`],
                                     ["reading", `En cours (${movies.filter((m) => m.status === "reading").length})`],
-                                    ["owned", `Ma collection (${movies.filter((m) => m.status === "owned").length})`],
+                                    ["owned", `Déjà vu (${movies.filter((m) => m.status === "owned").length})`],
                                 ] as const
                             ).map(([value, label]) => (
                                 <button
@@ -1105,42 +1533,147 @@ export const CultureModule: React.FC = () => {
                                     {label}
                                 </button>
                             ))}
+
+                            <select
+                                value={movieKindFilter}
+                                onChange={(event) => setMovieKindFilter(event.target.value as "all" | MediaKind)}
+                                aria-label="Filtrer par type"
+                                className="px-2.5 py-1.5 rounded-xl text-[11px] font-bold border border-slate-200 bg-white text-slate-700 focus:outline-none focus:border-indigo-500"
+                            >
+                                <option value="all">Tous types</option>
+                                {(Object.keys(MEDIA_KIND_LABEL) as MediaKind[]).map((kind) => (
+                                    <option key={kind} value={kind}>
+                                        {MEDIA_KIND_LABEL[kind]}
+                                    </option>
+                                ))}
+                            </select>
+
+                            <select
+                                value={moviePlatformFilter}
+                                onChange={(event) =>
+                                    setMoviePlatformFilter(event.target.value as "all" | MediaPlatform)
+                                }
+                                aria-label="Filtrer par plateforme"
+                                className="px-2.5 py-1.5 rounded-xl text-[11px] font-bold border border-slate-200 bg-white text-slate-700 focus:outline-none focus:border-indigo-500"
+                            >
+                                <option value="all">Toutes plateformes</option>
+                                {(Object.keys(MEDIA_PLATFORM_LABEL) as MediaPlatform[]).map((platform) => (
+                                    <option key={platform} value={platform}>
+                                        {MEDIA_PLATFORM_LABEL[platform]}
+                                    </option>
+                                ))}
+                            </select>
                         </div>
 
                         <button
-                            onClick={() => setShowMovieForm((value) => !value)}
+                            onClick={() => {
+                                if (showMovieForm) {
+                                    resetMovieForm();
+                                } else {
+                                    setShowMovieForm(true);
+                                }
+                            }}
                             className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition-all"
                         >
                             {showMovieForm ? <X className="h-3.5 w-3.5" /> : <Plus className="h-3.5 w-3.5" />}
-                            <span>{showMovieForm ? "Fermer" : "Ajouter un film"}</span>
+                            <span>{showMovieForm ? "Fermer" : "Ajouter une vidéo / film"}</span>
                         </button>
                     </div>
 
                     {showMovieForm && (
                         <div className="p-5 rounded-3xl bg-white border border-slate-200/70 shadow-sm space-y-3">
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            {/* Collage rapide d'URL (détection & remplissage automatiques) */}
+                            <div className="flex flex-col sm:flex-row gap-2">
+                                <div className="relative flex-1">
+                                    <div className="absolute left-3 top-1/2 -translate-y-1/2 flex items-center gap-1.5">
+                                        {moviePlatform ? (
+                                            <span
+                                                className={`inline-flex items-center justify-center h-5 w-5 rounded-md ${MEDIA_PLATFORM_STYLE[moviePlatform]}`}
+                                                title={MEDIA_PLATFORM_LABEL[moviePlatform]}
+                                            >
+                                                <PlatformLogo platform={moviePlatform} className="h-3 w-3" />
+                                            </span>
+                                        ) : (
+                                            <Link2 className="h-3.5 w-3.5 text-slate-400" />
+                                        )}
+                                    </div>
+                                    <input
+                                        value={movieLink}
+                                        onChange={(event) => {
+                                            const next = event.target.value;
+                                            setMovieLink(next);
+                                            const detected = detectPlatformFromUrl(next);
+                                            if (detected) setMoviePlatform(detected);
+                                        }}
+                                        placeholder="Colle le lien de la vidéo (YouTube, ARTE, France TV, TF1+…)"
+                                        className={`w-full bg-slate-50 border border-slate-200 rounded-xl pr-3 py-2 text-xs focus:outline-none focus:border-indigo-500 ${
+                                            moviePlatform ? "pl-10" : "pl-8"
+                                        }`}
+                                    />
+                                </div>
+                                <button
+                                    type="button"
+                                    onClick={() => void lookupMovieFromLink()}
+                                    disabled={movieLinkSearching}
+                                    className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-700 text-xs font-bold hover:bg-indigo-100 disabled:opacity-60 shrink-0"
+                                >
+                                    {movieLinkSearching ? (
+                                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                    ) : (
+                                        <Search className="h-3.5 w-3.5" />
+                                    )}
+                                    <span>{movieLinkSearching ? "Recherche…" : "Actualiser"}</span>
+                                </button>
+                            </div>
+
+                            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                                 <input
                                     value={movieTitle}
                                     onChange={(event) => setMovieTitle(event.target.value)}
                                     placeholder="Titre *"
-                                    className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-indigo-500"
+                                    className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-indigo-500 sm:col-span-2 lg:col-span-1"
                                 />
+                                <select
+                                    value={movieKind}
+                                    onChange={(event) => setMovieKind(event.target.value as MediaKind)}
+                                    aria-label="Type de média"
+                                    className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-indigo-500"
+                                >
+                                    {(Object.keys(MEDIA_KIND_LABEL) as MediaKind[]).map((kind) => (
+                                        <option key={kind} value={kind}>
+                                            {MEDIA_KIND_LABEL[kind]}
+                                        </option>
+                                    ))}
+                                </select>
+                                <select
+                                    value={moviePlatform}
+                                    onChange={(event) => setMoviePlatform(event.target.value as MediaPlatform | "")}
+                                    aria-label="Plateforme"
+                                    className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-indigo-500"
+                                >
+                                    <option value="">Plateforme (auto ou aucune)</option>
+                                    {(Object.keys(MEDIA_PLATFORM_LABEL) as MediaPlatform[]).map((platform) => (
+                                        <option key={platform} value={platform}>
+                                            {MEDIA_PLATFORM_LABEL[platform]}
+                                        </option>
+                                    ))}
+                                </select>
                                 <input
                                     value={movieDirector}
                                     onChange={(event) => setMovieDirector(event.target.value)}
-                                    placeholder="Réalisateur"
+                                    placeholder="Réalisateur / Chaîne"
                                     className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-indigo-500"
                                 />
                                 <input
                                     value={movieYear}
                                     onChange={(event) => setMovieYear(event.target.value)}
-                                    placeholder="Année"
+                                    placeholder="Date de diffusion / Année"
                                     className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-indigo-500"
                                 />
                                 <input
-                                    value={movieCover}
-                                    onChange={(event) => setMovieCover(event.target.value)}
-                                    placeholder="URL de l'affiche"
+                                    value={movieDuration}
+                                    onChange={(event) => setMovieDuration(event.target.value)}
+                                    placeholder="Durée (ex. 52 min, 1h 45)"
                                     className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-indigo-500"
                                 />
                                 <select
@@ -1148,80 +1681,327 @@ export const CultureModule: React.FC = () => {
                                     onChange={(event) => setMovieStatus(event.target.value as CultureStatus)}
                                     className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-indigo-500"
                                 >
-                                    <option value="wishlist">À voir</option>
+                                    <option value="wishlist">À regarder</option>
                                     <option value="reading">En cours</option>
-                                    <option value="owned">Je l'ai déjà</option>
+                                    <option value="owned">Déjà vu</option>
                                 </select>
-                                <button
-                                    onClick={() => void lookupMovie()}
-                                    disabled={movieSearching}
-                                    className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-700 text-xs font-bold hover:bg-indigo-100 disabled:opacity-60"
-                                >
-                                    {movieSearching ? (
-                                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                                    ) : (
-                                        <Search className="h-3.5 w-3.5" />
-                                    )}
-                                    <span>Chercher l'affiche</span>
-                                </button>
+                                <div className="flex gap-2 sm:col-span-2">
+                                    <input
+                                        value={movieCover}
+                                        onChange={(event) => setMovieCover(event.target.value)}
+                                        placeholder="URL du visuel (affiche / miniature)"
+                                        className="flex-1 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-indigo-500"
+                                    />
+                                    <button
+                                        type="button"
+                                        onClick={() => void lookupMovie()}
+                                        disabled={movieSearching}
+                                        className="flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 border border-slate-200 text-slate-700 text-xs font-bold hover:bg-slate-200 disabled:opacity-60 shrink-0"
+                                    >
+                                        {movieSearching ? (
+                                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                        ) : (
+                                            <Search className="h-3.5 w-3.5" />
+                                        )}
+                                        <span>Affiche film</span>
+                                    </button>
+                                </div>
+                                <input
+                                    value={movieNotes}
+                                    onChange={(event) => setMovieNotes(event.target.value)}
+                                    placeholder="Note (ex. épisode, durée, qui l'a conseillé…)"
+                                    className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs focus:outline-none focus:border-indigo-500"
+                                />
                             </div>
-                            <button
-                                onClick={addMovie}
-                                className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold"
-                            >
-                                Ajouter le film
-                            </button>
+                            <div className="flex items-center gap-2">
+                                <button
+                                    type="button"
+                                    onClick={addMovie}
+                                    className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold"
+                                >
+                                    {editingMovieId ? "Enregistrer les modifications" : "Ajouter à la liste"}
+                                </button>
+                                {editingMovieId && (
+                                    <button
+                                        type="button"
+                                        onClick={resetMovieForm}
+                                        className="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold"
+                                    >
+                                        Annuler
+                                    </button>
+                                )}
+                            </div>
                         </div>
                     )}
 
                     {filteredMovies.length === 0 && (
-                        <p className="text-xs text-slate-500 p-4">Aucun film dans cette catégorie.</p>
+                        <p className="text-xs text-slate-500 p-4">Aucun élément dans cette catégorie.</p>
                     )}
 
-                    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
-                        {filteredMovies.map((movie) => (
-                            <div
-                                key={movie.id}
-                                className="group rounded-2xl bg-white border border-slate-200/70 shadow-sm overflow-hidden"
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+                        {filteredMovies.map((movie) => {
+                            const kind = movie.kind ?? "film";
+                            const platform =
+                                movie.platform ?? (movie.link ? detectPlatformFromUrl(movie.link) : undefined);
+                            const proxiedCover = coverSrc(movie.coverUrl) ?? movie.coverUrl;
+
+                            return (
+                                <div
+                                    key={movie.id}
+                                    className="group rounded-2xl bg-white border border-slate-200/70 shadow-sm overflow-hidden flex flex-col"
+                                >
+                                    <div className="relative">
+                                        {movie.link ? (
+                                            <a
+                                                href={movie.link}
+                                                target="_blank"
+                                                rel="noreferrer"
+                                                title={`Regarder ${movie.title}`}
+                                                className="block"
+                                            >
+                                                <Cover
+                                                    url={proxiedCover}
+                                                    title={movie.title}
+                                                    className="aspect-video"
+                                                    adaptivePortrait
+                                                />
+                                            </a>
+                                        ) : (
+                                            <Cover
+                                                url={proxiedCover}
+                                                title={movie.title}
+                                                className="aspect-video"
+                                                adaptivePortrait
+                                            />
+                                        )}
+
+                                        <div className="absolute top-2 left-2 flex flex-wrap items-center gap-1 pointer-events-none">
+                                            <span className="px-2 py-0.5 rounded-md bg-black/65 backdrop-blur-sm text-white text-[10px] font-bold">
+                                                {MEDIA_KIND_LABEL[kind]}
+                                            </span>
+                                            {platform && (
+                                                <span
+                                                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold shadow-sm ${MEDIA_PLATFORM_STYLE[platform]}`}
+                                                >
+                                                    <PlatformLogo platform={platform} className="h-3 w-3" />
+                                                    <span>{MEDIA_PLATFORM_LABEL[platform]}</span>
+                                                </span>
+                                            )}
+                                        </div>
+
+                                        <div className="absolute top-2 right-2 flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                                            <button
+                                                type="button"
+                                                onClick={() => startEditMovie(movie)}
+                                                title="Modifier"
+                                                aria-label="Modifier"
+                                                className="p-1.5 rounded-full bg-black/55 text-white hover:bg-black/75"
+                                            >
+                                                <PenLine className="h-3.5 w-3.5" />
+                                            </button>
+                                            <button
+                                                type="button"
+                                                onClick={() =>
+                                                    setMovies((previous) =>
+                                                        previous.filter((item) => item.id !== movie.id)
+                                                    )
+                                                }
+                                                title="Retirer de la liste"
+                                                aria-label="Retirer de la liste"
+                                                className="p-1.5 rounded-full bg-black/55 text-white hover:bg-red-600"
+                                            >
+                                                <Trash2 className="h-3.5 w-3.5" />
+                                            </button>
+                                        </div>
+                                    </div>
+
+                                    <div className="p-3 space-y-2 flex-1 flex flex-col justify-between">
+                                        <div className="space-y-1">
+                                            <p className="text-xs font-extrabold text-slate-900 leading-snug line-clamp-2">
+                                                {movie.title}
+                                            </p>
+                                            {(movie.director || movie.year || movie.duration) && (
+                                                <p className="text-[11px] text-slate-500 truncate">
+                                                    {[movie.director, movie.year, movie.duration]
+                                                        .filter(Boolean)
+                                                        .join(" · ")}
+                                                </p>
+                                            )}
+                                            {movie.notes && (
+                                                <p className="text-[11px] text-slate-500 line-clamp-2">
+                                                    {movie.notes}
+                                                </p>
+                                            )}
+                                        </div>
+
+                                        <div className="space-y-1.5 pt-1">
+                                            {movie.link && (
+                                                <a
+                                                    href={movie.link}
+                                                    target="_blank"
+                                                    rel="noreferrer"
+                                                    className="w-full inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-bold transition-colors"
+                                                >
+                                                    {platform ? (
+                                                        <PlatformLogo platform={platform} className="h-3.5 w-3.5" />
+                                                    ) : (
+                                                        <Play className="h-3 w-3 fill-current" />
+                                                    )}
+                                                    <span>
+                                                        {platform
+                                                            ? `Regarder sur ${MEDIA_PLATFORM_LABEL[platform]}`
+                                                            : "Regarder"}
+                                                    </span>
+                                                    <ExternalLink className="h-3 w-3 opacity-80" />
+                                                </a>
+                                            )}
+                                            <select
+                                                value={movie.status}
+                                                onChange={(event) =>
+                                                    setMovies((previous) =>
+                                                        previous.map((item) =>
+                                                            item.id === movie.id
+                                                                ? { ...item, status: event.target.value as CultureStatus }
+                                                                : item
+                                                        )
+                                                    )
+                                                }
+                                                className={`w-full text-[10px] font-bold rounded-lg border px-2 py-1 ${STATUS_STYLE[movie.status]}`}
+                                            >
+                                                <option value="wishlist">{MOVIE_STATUS_LABEL.wishlist}</option>
+                                                <option value="reading">{MOVIE_STATUS_LABEL.reading}</option>
+                                                <option value="owned">{MOVIE_STATUS_LABEL.owned}</option>
+                                            </select>
+                                        </div>
+                                    </div>
+                                </div>
+                            );
+                        })}
+                    </div>
+                </div>
+            )}
+
+            {/* VIDÉOS (GOOGLE DRIVE) */}
+            {tab === "videos" && (
+                <div className="space-y-4">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                            {(
+                                [
+                                    ["all", `Toutes (${driveVideos.length})`],
+                                    ["unseen", `À voir (${driveVideos.filter((v) => !v.seen).length})`],
+                                    ["seen", `Déjà vu (${driveVideos.filter((v) => v.seen).length})`],
+                                ] as const
+                            ).map(([value, label]) => (
+                                <button
+                                    key={value}
+                                    onClick={() => setDriveStatusFilter(value)}
+                                    className={`px-3 py-1.5 rounded-xl text-[11px] font-bold border transition-all ${driveStatusFilter === value
+                                            ? "bg-slate-900 text-white border-slate-900"
+                                            : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
+                                        }`}
+                                >
+                                    {label}
+                                </button>
+                            ))}
+
+                            <select
+                                value={driveKindFilter}
+                                onChange={(event) =>
+                                    setDriveKindFilter(event.target.value as "all" | DriveVideoKind)
+                                }
+                                aria-label="Filtrer par dossier"
+                                className="px-2.5 py-1.5 rounded-xl text-[11px] font-bold border border-slate-200 bg-white text-slate-700 focus:outline-none focus:border-indigo-500"
                             >
-                                <div className="relative">
-                                    <Cover url={movie.coverUrl} title={movie.title} className="aspect-[2/3]" />
-                                    <button
-                                        onClick={() => setMovies((previous) => previous.filter((item) => item.id !== movie.id))}
-                                        title="Retirer ce film"
-                                        aria-label="Retirer ce film"
-                                        className="absolute top-2 right-2 p-1.5 rounded-full bg-black/50 text-white opacity-0 group-hover:opacity-100 transition-opacity"
-                                    >
-                                        <Trash2 className="h-3.5 w-3.5" />
-                                    </button>
+                                <option value="all">Tous dossiers</option>
+                                <option value="film">Films ({driveVideos.filter((v) => v.kind === "film").length})</option>
+                                <option value="serie">Séries ({driveVideos.filter((v) => v.kind === "serie").length})</option>
+                                <option value="documentaire">Documentaires ({driveVideos.filter((v) => v.kind === "documentaire").length})</option>
+                            </select>
+                        </div>
+
+                        <div className="relative w-full sm:w-64">
+                            <Search className="h-3.5 w-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                            <input
+                                value={driveSearch}
+                                onChange={(event) => setDriveSearch(event.target.value)}
+                                placeholder="Rechercher dans mes vidéos…"
+                                className="w-full bg-white border border-slate-200 rounded-xl pl-8 pr-3 py-1.5 text-xs focus:outline-none focus:border-indigo-500"
+                            />
+                        </div>
+                    </div>
+
+                    {filteredDriveVideos.length === 0 && (
+                        <p className="text-xs text-slate-500 p-4">Aucune vidéo trouvée pour ces filtres.</p>
+                    )}
+
+                    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
+                        {filteredDriveVideos.map((video) => {
+                            const proxiedPoster = coverSrc(video.posterUrl) ?? video.posterUrl;
+                            return (
+                                <div
+                                    key={video.id}
+                                    className="group rounded-2xl bg-white border border-slate-200/70 shadow-sm overflow-hidden flex flex-col"
+                                >
+                                    <div className="relative">
+                                        <a
+                                            href={video.driveUrl}
+                                            target="_blank"
+                                            rel="noreferrer"
+                                            title={`Ouvrir ${video.title} sur Google Drive`}
+                                            className="block"
+                                        >
+                                            <Cover
+                                                url={proxiedPoster}
+                                                title={video.title}
+                                                className="aspect-[2/3]"
+                                            />
+                                        </a>
+
+                                        <div className="absolute top-2 left-2 pointer-events-none">
+                                            <span className="px-2 py-0.5 rounded-md bg-black/65 backdrop-blur-sm text-white text-[10px] font-bold">
+                                                {DRIVE_KIND_LABEL[video.kind]}
+                                            </span>
+                                        </div>
+
+                                        <button
+                                            type="button"
+                                            onClick={() => toggleDriveVideoSeen(video.id)}
+                                            title={video.seen ? "Marquer comme à voir" : "Marquer comme déjà vu"}
+                                            className={`absolute top-2 right-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold shadow-sm transition-colors ${
+                                                video.seen
+                                                    ? "bg-emerald-600/95 text-white hover:bg-emerald-700"
+                                                    : "bg-sky-600/95 text-white hover:bg-sky-700"
+                                            }`}
+                                        >
+                                            {video.seen && <Check className="h-2.5 w-2.5" />}
+                                            <span>{video.seen ? "Vu" : "À voir"}</span>
+                                        </button>
+                                    </div>
+
+                                    <div className="p-3 space-y-1.5 flex-1 flex flex-col justify-between">
+                                        <div className="space-y-1">
+                                            <p className="text-xs font-extrabold text-slate-900 leading-snug line-clamp-2">
+                                                {video.title}
+                                            </p>
+                                            <p className="text-[11px] text-slate-500 truncate">
+                                                {video.releaseDate || "Date de sortie inconnue"}
+                                            </p>
+                                        </div>
+
+                                        <a
+                                            href={video.driveUrl}
+                                            target="_blank"
+                                            rel="noreferrer"
+                                            className="inline-flex items-center gap-1 text-[11px] font-bold text-indigo-700 hover:underline pt-1"
+                                        >
+                                            <ExternalLink className="h-3 w-3" />
+                                            <span>Ouvrir sur Drive</span>
+                                        </a>
+                                    </div>
                                 </div>
-                                <div className="p-3 space-y-1.5">
-                                    <p className="text-xs font-extrabold text-slate-900 leading-snug line-clamp-2">
-                                        {movie.title}
-                                    </p>
-                                    <p className="text-[11px] text-slate-500 truncate">
-                                        {[movie.director, movie.year].filter(Boolean).join(" · ") || "Réalisateur inconnu"}
-                                    </p>
-                                    <select
-                                        value={movie.status}
-                                        onChange={(event) =>
-                                            setMovies((previous) =>
-                                                previous.map((item) =>
-                                                    item.id === movie.id
-                                                        ? { ...item, status: event.target.value as CultureStatus }
-                                                        : item
-                                                )
-                                            )
-                                        }
-                                        className={`w-full text-[10px] font-bold rounded-lg border px-2 py-1 ${STATUS_STYLE[movie.status]}`}
-                                    >
-                                        <option value="wishlist">{MOVIE_STATUS_LABEL.wishlist}</option>
-                                        <option value="reading">{MOVIE_STATUS_LABEL.reading}</option>
-                                        <option value="owned">{MOVIE_STATUS_LABEL.owned}</option>
-                                    </select>
-                                </div>
-                            </div>
-                        ))}
+                            );
+                        })}
                     </div>
                 </div>
             )}

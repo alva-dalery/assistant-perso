@@ -13,7 +13,9 @@ export async function GET(request: Request) {
         );
     }
 
-    const uid = Number(new URL(request.url).searchParams.get("uid"));
+    const { searchParams } = new URL(request.url);
+    const uid = Number(searchParams.get("uid"));
+    const mailbox = searchParams.get("mailbox")?.trim() || undefined;
     if (!Number.isInteger(uid) || uid <= 0) {
         return NextResponse.json(
             { error: "Paramètre uid invalide." },
@@ -22,7 +24,7 @@ export async function GET(request: Request) {
     }
 
     try {
-        const message = await getMessage(uid);
+        const message = await getMessage(uid, mailbox);
         return NextResponse.json(message, {
             headers: { "Cache-Control": "no-store" },
         });

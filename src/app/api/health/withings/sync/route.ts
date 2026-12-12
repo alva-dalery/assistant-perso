@@ -51,7 +51,8 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    const metrics = await fetchWithingsBiomarkers(tokens.access_token);
+    const body = (await req.json().catch(() => ({}))) as { todayYmd?: string };
+    const metrics = await fetchWithingsBiomarkers(tokens.access_token, body?.todayYmd);
     const res = NextResponse.json({ ok: true, metrics });
     if (tokensRefreshed) {
       setSecureCookie(res, WITHINGS_TOKENS_COOKIE, JSON.stringify(tokens), 60 * 60 * 24 * 90);

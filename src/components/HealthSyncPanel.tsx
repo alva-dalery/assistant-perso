@@ -92,10 +92,13 @@ export const HealthSyncPanel: React.FC<HealthSyncPanelProps> = ({
     setWithingsSyncing(true);
     setWithingsMsg(null);
     try {
+      const now = new Date();
+      const todayYmd = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
       const res = await fetch("/api/health/withings/sync", {
         method: "POST",
         credentials: "same-origin",
-        headers: getWithingsHeaders(),
+        headers: { "Content-Type": "application/json", ...getWithingsHeaders() },
+        body: JSON.stringify({ todayYmd }),
       });
       const data = (await res.json()) as {
         ok?: boolean;

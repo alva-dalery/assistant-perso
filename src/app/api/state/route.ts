@@ -5,9 +5,15 @@ import type { AppState } from "@/types";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const STATE_ROW_ID = "default";
+const ALLOWED_KEYS = new Set(["default", "culture"]);
 
-export async function GET() {
+function resolveStateKey(request: Request): string {
+  const key = new URL(request.url).searchParams.get("key")?.trim() ?? "default";
+  return ALLOWED_KEYS.has(key) ? key : "default";
+}
+
+export async function GET(request: Request) {
+  const rowId = resolveStateKey(request);
   const supabase = getSupabaseAdmin();
   if (!supabase) {
     return NextResponse.json({ configured: false, state: null });
@@ -17,7 +23,7 @@ export async function GET() {
     const { data, error } = await supabase
       .from("alfred_state")
       .select("data, updated_at")
-      .eq("id", STATE_ROW_ID)
+      .eq("id", rowId)
       .maybeSingle();
 
     if (error) {
@@ -38,6 +44,7 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+  const rowId = resolveStateKey(request);
   const supabase = getSupabaseAdmin();
   if (!supabase) {
     return NextResponse.json({ configured: false, ok: false });
@@ -58,7 +65,7 @@ export async function POST(request: Request) {
     const updatedAt = new Date().toISOString();
     const { error } = await supabase.from("alfred_state").upsert(
       {
-        id: STATE_ROW_ID,
+        id: rowId,
         data: body.state,
         updated_at: updatedAt,
       },

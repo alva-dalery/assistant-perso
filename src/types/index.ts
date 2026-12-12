@@ -295,14 +295,35 @@ export interface BookItem {
   extended?: boolean;
 }
 
+export type MediaKind = "film" | "serie" | "documentaire" | "reportage" | "video";
+export type MediaPlatform = "youtube" | "arte" | "francetv" | "tf1" | "autre";
+
 export interface MovieItem {
   id: string;
   title: string;
+  kind?: MediaKind;
+  platform?: MediaPlatform;
+  link?: string;
   director?: string;
   year?: string;
+  duration?: string;
   coverUrl?: string;
   status: CultureStatus;
   notes?: string;
+}
+
+export type DriveVideoKind = "film" | "serie" | "documentaire";
+
+export interface DriveVideoItem {
+  id: string;
+  driveId: string;
+  title: string;
+  kind: DriveVideoKind;
+  seen: boolean;
+  releaseDate?: string;
+  posterUrl?: string;
+  driveUrl: string;
+  fileName: string;
 }
 
 export interface ExpoItem {

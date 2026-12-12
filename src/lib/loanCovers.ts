@@ -320,6 +320,11 @@ export function addBooksToCulture(items: CultureBookInput[]): number {
 
         window.localStorage.setItem(CULTURE_STORAGE_KEY, JSON.stringify(stored));
         window.dispatchEvent(new Event("assistantPerso:cultureUpdated"));
+        fetch("/api/state?key=culture", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ state: stored }),
+        }).catch(() => {});
         return added;
     } catch {
         return 0;
@@ -344,11 +349,17 @@ export function removeBooksFromCulture(titles: string[]): number {
         const remaining = parsed.books.filter((b) => !targets.has(normalize(b.title)));
         const removed = before - remaining.length;
 
+        const nextStored = { ...parsed, books: remaining };
         window.localStorage.setItem(
             CULTURE_STORAGE_KEY,
-            JSON.stringify({ ...parsed, books: remaining })
+            JSON.stringify(nextStored)
         );
         window.dispatchEvent(new Event("assistantPerso:cultureUpdated"));
+        fetch("/api/state?key=culture", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ state: nextStored }),
+        }).catch(() => {});
         return removed;
     } catch {
         return 0;

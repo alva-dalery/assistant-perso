@@ -93,6 +93,7 @@ interface GmailStatus {
 
 interface InboxMessage {
     uid: number;
+    mailbox?: string;
     subject: string;
     fromName: string;
     fromEmail: string;
@@ -1752,14 +1753,19 @@ export const GmailInbox: React.FC<GmailInboxProps> = ({
     };
 
     async function fetchMessageDetail(uid: number): Promise<MessageDetail | null> {
+        const targetMailbox = messages.find((m) => m.uid === uid)?.mailbox;
         let cached = detailSessionCache.get(uid);
+        if (cached && cached.mailbox !== targetMailbox) {
+            cached = undefined;
+        }
         if (!cached && typeof window !== "undefined") {
             try {
                 const raw = window.sessionStorage.getItem(DETAIL_CACHE_KEY);
                 if (raw) {
                     const parsed = JSON.parse(raw) as Record<string, MessageDetail>;
-                    if (parsed[String(uid)]) {
-                        cached = parsed[String(uid)];
+                    const candidate = parsed[String(uid)];
+                    if (candidate && candidate.mailbox === targetMailbox) {
+                        cached = candidate;
                         detailSessionCache.set(uid, cached);
                     }
                 }
@@ -1774,7 +1780,10 @@ export const GmailInbox: React.FC<GmailInboxProps> = ({
 
         const promise = (async (): Promise<MessageDetail | null> => {
             try {
-                const response = await fetch(`/api/gmail/message?uid=${uid}`, {
+                const mailboxQuery = targetMailbox
+                    ? `&mailbox=${encodeURIComponent(targetMailbox)}`
+                    : "";
+                const response = await fetch(`/api/gmail/message?uid=${uid}${mailboxQuery}`, {
                     cache: "no-store",
                     credentials: "same-origin",
                 });
@@ -3831,7 +3840,7 @@ export const GmailInbox: React.FC<GmailInboxProps> = ({
                         const isSelected = detail?.uid === message.uid;
                         return (
                         <div
-                            key={message.uid}
+                            key={`${message.mailbox ?? "INBOX"}-${message.uid}`}
                             role="button"
                             tabIndex={0}
                             onClick={() => void openMessage(message.uid)}

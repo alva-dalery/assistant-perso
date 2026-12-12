@@ -340,6 +340,38 @@ export default function Home() {
         }
       })
       .catch(() => {});
+
+    // Synchronisation Supabase pour Culture (livres, films, expos)
+    fetch("/api/state?key=culture", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data: { configured?: boolean; state?: { books?: unknown[]; movies?: unknown[]; expos?: unknown[] } | null } | null) => {
+        if (!data?.configured) return;
+        if (data.state && typeof data.state === "object" && Array.isArray(data.state.books)) {
+          try {
+            window.localStorage.setItem("assistantPerso.culture.v1", JSON.stringify(data.state));
+            window.dispatchEvent(new CustomEvent("assistantPerso:cultureUpdated", { detail: { remote: true } }));
+          } catch {
+            // ignore
+          }
+        } else {
+          try {
+            const rawCulture = window.localStorage.getItem("assistantPerso.culture.v1");
+            if (rawCulture) {
+              const parsedCulture = JSON.parse(rawCulture);
+              if (parsedCulture && typeof parsedCulture === "object") {
+                fetch("/api/state?key=culture", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ state: parsedCulture }),
+                }).catch(() => {});
+              }
+            }
+          } catch {
+            // ignore
+          }
+        }
+      })
+      .catch(() => {});
   }, [showToast]);
 
   // Sauvegarde automatique après chaque changement d'état hydraté (localStorage + Supabase)
@@ -1659,11 +1691,11 @@ export default function Home() {
               )}
 
               {currentModule === "voyage" && (
-                <div className="w-full h-[calc(100vh-2rem)] pt-1">
+                <div className="w-full h-[calc(100vh-1rem)]">
                   <iframe
                     src="/voyage-thailande/index.html"
                     title="Voyage Thaïlande 2026"
-                    className="w-full h-full rounded-[2rem] ios26-glass"
+                    className="w-full h-full border-0 bg-transparent"
                   />
                 </div>
               )}

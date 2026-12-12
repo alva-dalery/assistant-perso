@@ -29,9 +29,15 @@ next-env.d.ts
 **/.DS_Store
 .AppleDouble
 .LSOverride
+Icon?
 
 # Lanceur macOS natif (binaire, inutile en ligne)
 Assistant perso.app/
+Alfred.app/
+Alfred Desktop.app/
+
+# Éditeur
+.vscode/
 
 # Vercel
 .vercel

@@ -146,12 +146,18 @@ export interface WithingsSyncPayload {
 }
 
 export async function fetchWithingsBiomarkers(
-  accessToken: string
+  accessToken: string,
+  clientTodayYmd?: string
 ): Promise<WithingsSyncPayload> {
   const now = new Date();
-  const todayYmd = formatYmd(now);
-  const sixDaysAgo = new Date(now.getTime() - 6 * 24 * 60 * 60 * 1000);
-  const sixDaysAgoYmd = formatYmd(sixDaysAgo);
+  const todayYmd =
+    clientTodayYmd && /^\d{4}-\d{2}-\d{2}$/.test(clientTodayYmd)
+      ? clientTodayYmd
+      : formatYmd(now);
+  const [ty, tm, td] = todayYmd.split("-").map(Number);
+  const baseDate = new Date(Date.UTC(ty, tm - 1, td));
+  const formatUtcYmd = (d: Date) => d.toISOString().slice(0, 10);
+  const sixDaysAgoYmd = formatUtcYmd(new Date(baseDate.getTime() - 6 * 24 * 60 * 60 * 1000));
   const thirtyDaysAgoSec = Math.floor((now.getTime() - 30 * 24 * 60 * 60 * 1000) / 1000);
   const nowSec = Math.floor(now.getTime() / 1000);
 
@@ -161,7 +167,9 @@ export async function fetchWithingsBiomarkers(
   };
 
   const thirtySixHoursAgoSec = nowSec - 36 * 3600;
-  const fourteenDaysAgoYmd = formatYmd(new Date(now.getTime() - 13 * 24 * 60 * 60 * 1000));
+  const fourteenDaysAgoYmd = formatUtcYmd(
+    new Date(baseDate.getTime() - 13 * 24 * 60 * 60 * 1000)
+  );
 
   const [sleepRes, sleepStagesRes, activityRes, workoutsRes, measRes] = await Promise.all([
     fetch("https://wbsapi.withings.net/v2/sleep", {
@@ -226,8 +234,8 @@ export async function fetchWithingsBiomarkers(
   const details: WithingsDetails = {};
   const historyMap = new Map<string, WithingsDayHistory>();
   for (let i = 6; i >= 0; i -= 1) {
-    const d = new Date(now.getTime() - i * 24 * 60 * 60 * 1000);
-    const ymd = formatYmd(d);
+    const d = new Date(baseDate.getTime() - i * 24 * 60 * 60 * 1000);
+    const ymd = formatUtcYmd(d);
     historyMap.set(ymd, { date: ymd });
   }
 
@@ -267,7 +275,10 @@ export async function fetchWithingsBiomarkers(
         }
       }
 
-      const latestSleep = sleepJson.body.series[sleepJson.body.series.length - 1];
+      const sortedSleep = [...sleepJson.body.series].sort((a, b) =>
+        (a.date ?? "").localeCompare(b.date ?? "")
+      );
+      const latestSleep = sortedSleep[sortedSleep.length - 1];
       const d = latestSleep.data;
       if (d?.sleep_score && d.sleep_score > 0) {
         result.sleepScore = Math.round(d.sleep_score);
@@ -349,27 +360,33 @@ export async function fetchWithingsBiomarkers(
         }>;
       };
     };
-    if (actJson.status === 0 && Array.isArray(actJson.body?.activities) && actJson.body.activities.length > 0) {
+    if (actJson.status === 0 && Array.isArray(actJson.body?.activities)) {
       for (const act of actJson.body.activities) {
         if (act.date && historyMap.has(act.date) && typeof act.steps === "number") {
-          historyMap.get(act.date)!.steps = Math.round(act.steps);
+          const prev = historyMap.get(act.date)!.steps ?? 0;
+          historyMap.get(act.date)!.steps = Math.max(prev, Math.round(act.steps));
         }
       }
 
-      const todayAct = actJson.body.activities[actJson.body.activities.length - 1];
-      if (typeof todayAct.steps === "number" && todayAct.steps >= 0) {
-        result.steps = Math.round(todayAct.steps);
-      }
-      if (typeof todayAct.distance === "number" && todayAct.distance > 0) {
-        details.distanceKm = Math.round((todayAct.distance / 1000) * 10) / 10;
-      }
-      if (typeof todayAct.calories === "number" && todayAct.calories > 0) {
-        details.calories = Math.round(todayAct.calories);
-      }
-      const activeSec =
-        (todayAct.moderate ?? 0) + (todayAct.intense ?? 0);
-      if (activeSec > 0) {
-        details.activeMinutes = Math.round(activeSec / 60);
+      const todayEntries = actJson.body.activities.filter((a) => a.date === todayYmd);
+      if (todayEntries.length > 0) {
+        // Si plusieurs sources pour aujourd'hui, on prend la valeur la plus élevée
+        const bestToday = todayEntries.reduce((best, cur) =>
+          (cur.steps ?? 0) > (best.steps ?? 0) ? cur : best
+        );
+        result.steps = Math.max(0, Math.round(bestToday.steps ?? 0));
+        if (typeof bestToday.distance === "number" && bestToday.distance > 0) {
+          details.distanceKm = Math.round((bestToday.distance / 1000) * 10) / 10;
+        }
+        if (typeof bestToday.calories === "number" && bestToday.calories > 0) {
+          details.calories = Math.round(bestToday.calories);
+        }
+        const activeSec = (bestToday.moderate ?? 0) + (bestToday.intense ?? 0);
+        if (activeSec > 0) {
+          details.activeMinutes = Math.round(activeSec / 60);
+        }
+      } else {
+        result.steps = 0;
       }
     }
   }
