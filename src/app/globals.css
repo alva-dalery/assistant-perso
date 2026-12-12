@@ -77,6 +77,21 @@ body {
   box-shadow: var(--ios-glass-shadow);
 }
 
+.ios26-stage .bg-\[\#FAF8F2\],
+.ios26-stage .bg-\[\#FAF7F2\] {
+  background-color: var(--ios-glass-subtle) !important;
+  backdrop-filter: blur(16px) saturate(160%);
+  -webkit-backdrop-filter: blur(16px) saturate(160%);
+}
+
+html[data-theme="dark"] .ios26-stage .bg-\[\#121316\] {
+  background-color: rgba(255, 255, 255, 0.12) !important;
+  backdrop-filter: blur(22px) saturate(180%);
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, 0.16) !important;
+  color: #f8fafc !important;
+}
+
 html[data-theme="dark"] .ios26-stage .bg-\[\#FAF8F2\],
 html[data-theme="dark"] .ios26-stage .bg-\[\#FAF7F2\],
 html[data-theme="dark"] .ios26-stage .bg-slate-50,

@@ -1632,7 +1632,7 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({
                 setViewMonth(new Date(now.getFullYear(), now.getMonth(), 1));
                 setSelectedDate(todayDateString());
               }}
-              className="px-3.5 py-1 rounded-full bg-[#fce4ec] text-[#121316] font-extrabold text-xs capitalize hover:opacity-90"
+              className="px-3.5 py-1 rounded-full ios26-glass-subtle font-extrabold text-xs capitalize hover:opacity-90"
               title="Revenir à aujourd'hui"
             >
               {monthLabel}
@@ -1671,12 +1671,12 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({
                   onClick={() => setSelectedDate(cell.iso)}
                   className={`relative h-7 w-7 rounded-full flex items-center justify-center mx-auto transition-all ${
                     isSelected
-                      ? "bg-[#f7b5d5] text-slate-900 font-extrabold shadow-sm"
+                      ? "bg-sky-500 text-white font-extrabold shadow-md shadow-sky-500/30"
                       : isToday
                         ? "bg-slate-900 text-white font-bold"
                         : cell.currentMonth
-                          ? "hover:bg-slate-100 text-slate-700"
-                          : "text-slate-300 hover:bg-slate-50"
+                          ? "hover:bg-white/60 text-slate-700"
+                          : "text-slate-400 opacity-50 hover:bg-white/40"
                   }`}
                 >
                   <span>{cell.day}</span>
@@ -1698,7 +1698,7 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({
           <button
             type="button"
             onClick={() => setShowReminderForm((v) => !v)}
-            className="flex-1 py-2.5 rounded-full bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition-all flex items-center justify-center gap-1.5 shadow-sm"
+            className="flex-1 py-2.5 rounded-full bg-sky-500 hover:bg-sky-600 text-white text-xs font-bold transition-all flex items-center justify-center gap-1.5 shadow-md shadow-sky-500/20"
           >
             {showReminderForm ? <X className="h-3.5 w-3.5" /> : <Plus className="h-3.5 w-3.5" />}
             <span>{showReminderForm ? "Fermer" : "Ajouter un rappel"}</span>

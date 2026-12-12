@@ -90,6 +90,13 @@ export default function Home() {
     setThemeMode(mode);
     if (typeof document !== "undefined") {
       document.documentElement.setAttribute("data-theme", mode);
+      document.querySelectorAll("iframe").forEach((frame) => {
+        try {
+          frame.contentDocument?.documentElement?.setAttribute("data-theme", mode);
+        } catch {
+          // cross-origin ignore
+        }
+      });
     }
     if (typeof window !== "undefined") {
       try {
@@ -1656,7 +1663,7 @@ export default function Home() {
                   <iframe
                     src="/voyage-thailande/index.html"
                     title="Voyage Thaïlande 2026"
-                    className="w-full h-full rounded-[2rem] border border-slate-200/80 bg-[#FAF7F2] shadow-sm"
+                    className="w-full h-full rounded-[2rem] ios26-glass"
                   />
                 </div>
               )}
