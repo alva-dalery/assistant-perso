@@ -724,59 +724,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
             <PlusCircle className="h-4 w-4 text-amber-500 shrink-0" />
             {!collapsed && <span>Brain Dump</span>}
           </button>
-
-          <button
-            onClick={() => handleSelect("historique")}
-            title="Historique des commandes"
-            className={`w-full flex items-center ${
-              collapsed ? "justify-center px-2" : "justify-between px-3"
-            } py-2 md:py-1.5 rounded-full text-xs font-medium transition-all ${
-              currentModule === "historique"
-                ? isDark
-                  ? "bg-white/15 text-white font-bold shadow-sm"
-                  : "bg-white/90 text-slate-950 font-bold shadow-sm"
-                : isDark
-                  ? "text-slate-300 hover:text-white hover:bg-white/10"
-                  : "text-slate-700 hover:text-slate-950 hover:bg-white/60"
-            }`}
-          >
-            <div className="flex items-center gap-2.5">
-              <History className="h-4 w-4 shrink-0" />
-              {!collapsed && <span>Historique</span>}
-            </div>
-            {!collapsed && undoableHistoryCount > 0 && (
-              <span
-                className={`text-[9px] px-1.5 py-0.5 rounded-full font-bold ${
-                  currentModule === "historique"
-                    ? "bg-sky-500 text-white"
-                    : isDark
-                      ? "bg-white/10 text-slate-200"
-                      : "bg-sky-500/15 text-sky-700"
-                }`}
-              >
-                {undoableHistoryCount}
-              </span>
-            )}
-          </button>
-
-          <button
-            onClick={() => handleSelect("parametres")}
-            title="Paramètres"
-            className={`w-full flex items-center ${
-              collapsed ? "justify-center px-2" : "gap-2.5 px-3"
-            } py-2 md:py-1.5 rounded-full text-xs font-medium transition-all ${
-              currentModule === "parametres"
-                ? isDark
-                  ? "bg-white/15 text-white font-bold shadow-sm"
-                  : "bg-white/90 text-slate-950 font-bold shadow-sm"
-                : isDark
-                  ? "text-slate-300 hover:text-white hover:bg-white/10"
-                  : "text-slate-700 hover:text-slate-950 hover:bg-white/60"
-            }`}
-          >
-            <Settings className="h-4 w-4 shrink-0" />
-            {!collapsed && <span>Paramètres</span>}
-          </button>
         </div>
         </div>
       </div>
