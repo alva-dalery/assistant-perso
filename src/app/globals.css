@@ -141,6 +141,26 @@ body {
   box-shadow: var(--ios-glass-shadow);
 }
 
+.ios26-app .rounded-\[2rem\],
+.ios26-app .rounded-3xl {
+  border-radius: 26px !important;
+}
+
+/* Secondary bordered pill buttons across all modules */
+.ios26-app button.border.border-slate-200,
+.ios26-app button.border.border-stone-200,
+.ios26-app button.border.border-slate-300,
+.ios26-app button.border.border-stone-300 {
+  background-color: var(--ios-fill-tertiary);
+  border-color: var(--ios-glass-border) !important;
+  border-radius: 9999px !important;
+}
+
+.ios26-app .text-sky-500,
+.ios26-app .text-sky-600 {
+  color: var(--ios-accent) !important;
+}
+
 .ios26-app [role="menu"],
 .ios26-app [role="dialog"],
 .ios26-app .shadow-xl,
