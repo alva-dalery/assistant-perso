@@ -21,8 +21,19 @@
   --ios-fill-tertiary: rgba(118, 118, 128, 0.12);
   --ios-accent: #0088ff;
   --ios-accent-ring: rgba(0, 136, 255, 0.22);
+  --ios-blue: #0088ff;
   --ios-green: #34c759;
   --ios-red: #ff383c;
+  --ios-orange: #ff8d28;
+  --ios-yellow: #ffcc00;
+  --ios-mint: #00c8b3;
+  --ios-teal: #00c3d0;
+  --ios-cyan: #32ade6;
+  --ios-indigo: #6155f5;
+  --ios-purple: #cb30e0;
+  --ios-pink: #ff2d55;
+  --ios-brown: #a2845e;
+  --ios-gray: #8e8e93;
   --ios-text: #000000;
   --ios-muted: #727272;
   --ios-placeholder: rgba(60, 60, 67, 0.35);
@@ -34,7 +45,7 @@ html[data-theme="dark"] {
   --app-bg: #0a0c12;
   --sidebar-bg: rgba(28, 28, 30, 0.74);
   --ios-canvas: radial-gradient(circle at 12% 18%, rgba(0, 145, 255, 0.18), transparent 42%),
-    radial-gradient(circle at 86% 14%, rgba(244, 114, 182, 0.14), transparent 38%),
+    radial-gradient(circle at 86% 14%, rgba(255, 55, 95, 0.14), transparent 38%),
     radial-gradient(circle at 70% 85%, rgba(48, 209, 88, 0.1), transparent 40%),
     #0a0c12;
   --ios-glass: rgba(28, 28, 30, 0.76);
@@ -48,8 +59,19 @@ html[data-theme="dark"] {
   --ios-fill-tertiary: rgba(118, 118, 128, 0.24);
   --ios-accent: #0091ff;
   --ios-accent-ring: rgba(0, 145, 255, 0.28);
+  --ios-blue: #0091ff;
   --ios-green: #30d158;
-  --ios-red: #ff383c;
+  --ios-red: #ff4245;
+  --ios-orange: #ff9230;
+  --ios-yellow: #ffd600;
+  --ios-mint: #00dac3;
+  --ios-teal: #00d2e0;
+  --ios-cyan: #3cd3fe;
+  --ios-indigo: #6d7cff;
+  --ios-purple: #db34f2;
+  --ios-pink: #ff375f;
+  --ios-brown: #b78a66;
+  --ios-gray: #8e8e93;
   --ios-text: #ffffff;
   --ios-muted: rgba(235, 235, 245, 0.65);
   --ios-placeholder: rgba(235, 235, 245, 0.35);
@@ -59,10 +81,33 @@ body {
   background: var(--ios-canvas);
   background-attachment: fixed;
   color: var(--ios-text);
-  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   transition: background 0.25s ease, color 0.25s ease;
+}
+
+/* Apple iOS 26 Dynamic Type Typography across all pages */
+.ios26-app,
+.ios26-app button,
+.ios26-app input,
+.ios26-app textarea,
+.ios26-app select {
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", system-ui, sans-serif;
+}
+
+.ios26-app h1,
+.ios26-app h2,
+.ios26-app h3,
+.ios26-app h4 {
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", system-ui, sans-serif;
+  letter-spacing: -0.022em;
+}
+
+.ios26-app .font-logo,
+.ios26-app .font-jakarta {
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", system-ui, sans-serif !important;
+  letter-spacing: -0.025em;
 }
 
 .ios26-canvas {
@@ -203,9 +248,37 @@ html[data-theme="dark"] .ios26-app select {
   transform: translateX(16px);
 }
 
-/* Apple Accent & Destructive Buttons */
-.ios26-app .bg-sky-500 {
+/* Apple Accent, Primary & Destructive Colors (Light + Dark) */
+.ios26-app .bg-sky-500,
+.ios26-app .bg-\[\#121316\],
+.ios26-app .bg-slate-900 {
   background-color: var(--ios-accent) !important;
+  color: #ffffff !important;
+  border-color: transparent !important;
+}
+
+.ios26-app .hover\:bg-\[\#121316\]\/90:hover,
+.ios26-app .hover\:bg-\[\#121316\]:hover,
+.ios26-app .hover\:bg-slate-800:hover {
+  background-color: var(--ios-accent) !important;
+  opacity: 0.9;
+  color: #ffffff !important;
+}
+
+.ios26-app .bg-\[\#f6f3eb\],
+.ios26-app .bg-\[\#faf8f2\],
+.ios26-app .bg-\[\#F3EFE4\] {
+  background-color: var(--ios-fill-tertiary) !important;
+}
+
+.ios26-app .border-\[\#E7E2D4\] {
+  border-color: var(--ios-separator) !important;
+}
+
+.ios26-app .text-\[\#121316\],
+.ios26-app .text-slate-900,
+.ios26-app .text-stone-900 {
+  color: var(--ios-text);
 }
 
 .ios26-app .bg-red-500,
@@ -217,16 +290,6 @@ html[data-theme="dark"] .ios26-app select {
 html[data-theme="dark"] .ios26-app select option {
   background-color: #1c1c1e;
   color: #ffffff;
-}
-
-/* Primary & Dark Buttons / Banners in Adaptive Glass */
-html[data-theme="dark"] .ios26-app .bg-\[\#121316\],
-html[data-theme="dark"] .ios26-app .bg-slate-900 {
-  background-color: var(--ios-fill-tertiary) !important;
-  backdrop-filter: blur(24px) saturate(180%);
-  -webkit-backdrop-filter: blur(24px) saturate(180%);
-  border: 1px solid rgba(255, 255, 255, 0.16) !important;
-  color: #ffffff !important;
 }
 
 html[data-theme="dark"] .ios26-app .bg-slate-50,
@@ -285,15 +348,11 @@ html[data-theme="dark"] .ios26-app .bg-\[\#fce4ec\] * {
   color: #121316 !important;
 }
 
-/* Custom fonts & decorative elements */
-@import url('https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
-
-.font-logo {
-  font-family: 'Caveat', cursive, sans-serif;
-}
-
+/* Apple iOS 26 SF Pro Typography (replaces legacy Caveat & Plus Jakarta Sans) */
+.font-logo,
 .font-jakarta {
-  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", system-ui, sans-serif;
+  letter-spacing: -0.024em;
 }
 
 /* Pastel Card Gradients and Colors from reference */

@@ -92,7 +92,7 @@ export default function IphonePreviewPage() {
               <button
                 type="button"
                 onClick={() => setReloadKey((k) => k + 1)}
-                className="px-3 py-1.5 rounded-full bg-[#f7b5d5] text-[#121316] text-xs font-bold flex items-center gap-1.5 hover:opacity-90"
+                className="px-3 py-1.5 rounded-full bg-[#0088ff] text-white text-xs font-semibold flex items-center gap-1.5 hover:opacity-90"
               >
                 <RotateCw className="h-3.5 w-3.5" />
                 <span>Recharger</span>
@@ -112,9 +112,9 @@ export default function IphonePreviewPage() {
                     setIframeSrc(p.path);
                     setReloadKey((k) => k + 1);
                   }}
-                  className={`px-3 py-1 rounded-full text-[11px] font-bold shrink-0 transition-colors ${
+                  className={`px-3 py-1 rounded-full text-[11px] font-semibold shrink-0 transition-colors ${
                     active
-                      ? "bg-white text-[#121316]"
+                      ? "bg-[#0088ff] text-white"
                       : "bg-white/5 text-slate-300 hover:bg-white/10 border border-white/10"
                   }`}
                 >
@@ -147,7 +147,7 @@ export default function IphonePreviewPage() {
 
             {/* Screen Container */}
             <div
-              className="relative bg-[#FAF8F2] rounded-[2.7rem] overflow-hidden flex flex-col"
+              className="relative bg-[#eef2f8] rounded-[2.7rem] overflow-hidden flex flex-col"
               style={{
                 width: `${screenWidth}px`,
                 height: `${screenHeight}px`,
@@ -155,15 +155,15 @@ export default function IphonePreviewPage() {
             >
               {/* iOS Status Bar + Dynamic Island */}
               {!landscape && (
-                <div className="h-11 bg-[#FAF8F2] text-[#121316] px-7 flex items-center justify-between shrink-0 relative select-none border-b border-slate-200/40">
-                  <span className="text-[13px] font-bold tracking-tight">9:41</span>
+                <div className="h-11 bg-[#eef2f8]/80 backdrop-blur-xl text-black px-7 flex items-center justify-between shrink-0 relative select-none border-b border-black/5">
+                  <span className="text-[13px] font-semibold tracking-tight">9:41</span>
 
                   {/* Dynamic Island */}
                   <div className="w-[116px] h-[30px] bg-black rounded-full flex items-center justify-end pr-3 shadow-inner">
                     <span className="h-2.5 w-2.5 rounded-full bg-[#1a1f2e] ring-1 ring-white/10" />
                   </div>
 
-                  <div className="flex items-center gap-1.5 text-[#121316]">
+                  <div className="flex items-center gap-1.5 text-black">
                     <Signal className="h-3.5 w-3.5" />
                     <Wifi className="h-3.5 w-3.5" />
                     <BatteryFull className="h-4 w-4" />
@@ -176,12 +176,12 @@ export default function IphonePreviewPage() {
                 key={`${iframeSrc}-${reloadKey}`}
                 src={iframeSrc}
                 title="Aperçu iPhone 17 Pro — Alfred"
-                className="w-full flex-1 border-0 bg-[#FAF8F2]"
+                className="w-full flex-1 border-0 bg-[#eef2f8]"
               />
 
               {/* iOS Home Indicator */}
-              <div className="h-5 bg-[#FAF8F2] flex items-center justify-center shrink-0">
-                <div className="w-32 h-1 rounded-full bg-slate-900/25" />
+              <div className="h-5 bg-[#eef2f8]/80 flex items-center justify-center shrink-0">
+                <div className="w-32 h-1 rounded-full bg-black/25" />
               </div>
             </div>
           </div>

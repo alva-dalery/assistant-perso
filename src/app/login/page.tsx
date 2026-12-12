@@ -37,17 +37,17 @@ export default function LoginPage() {
   };
 
   return (
-    <main className="min-h-screen bg-[#f6f3eb] flex items-center justify-center p-4">
-      <div className="w-full max-w-sm bg-white rounded-[2rem] border border-slate-200/80 shadow-lg p-7 space-y-6">
+    <main className="ios26-app min-h-screen ios26-canvas flex items-center justify-center p-4">
+      <div className="w-full max-w-sm ios26-glass rounded-[2rem] p-7 space-y-6">
         <div className="flex items-center justify-between">
           <div className="flex items-end gap-1.5">
-            <span className="font-logo text-3xl font-bold text-[#121316] leading-none">
+            <span className="font-logo text-3xl font-bold leading-none">
               Alfred
             </span>
-            <span className="h-2 w-2 rounded-full bg-[#f7b5d5] mb-1" />
+            <span className="h-2 w-2 rounded-full bg-[var(--ios-accent)] mb-1" />
           </div>
-          <div className="h-9 w-9 rounded-2xl bg-[#121316] text-white flex items-center justify-center">
-            <Lock className="h-4 w-4 text-[#f7b5d5]" />
+          <div className="h-9 w-9 rounded-2xl bg-[var(--ios-accent)] text-white flex items-center justify-center shadow-sm">
+            <Lock className="h-4 w-4" />
           </div>
         </div>
 
