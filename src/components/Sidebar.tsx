@@ -26,6 +26,8 @@ import {
   HeartHandshake,
   Menu,
   ArrowLeft,
+  Sun,
+  Moon,
 } from "lucide-react";
 import { MODULE_LABELS } from "@/lib/history";
 import type { ModuleType, EnergyLevel, GlobalSearchResult } from "@/types";
@@ -57,6 +59,8 @@ interface SidebarProps {
   onOpenBrainDump: () => void;
   canGoBack?: boolean;
   onGoBack?: () => void;
+  themeMode?: "light" | "dark";
+  onToggleTheme?: (mode: "light" | "dark") => void;
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({
@@ -73,7 +77,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onOpenBrainDump,
   canGoBack = false,
   onGoBack,
+  themeMode = "light",
+  onToggleTheme,
 }) => {
+  const isDark = themeMode === "dark";
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -209,8 +216,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   return (
     <>
-      {/* Mobile Fixed Top Bar (retracted menu by default + Back button, always visible on scroll) */}
-      <div className="md:hidden fixed top-0 inset-x-0 z-40 bg-[#FAF8F2]/95 backdrop-blur-md border-b border-slate-200/80 px-3.5 py-2.5 pt-[max(0.625rem,env(safe-area-inset-top))] flex items-center justify-between gap-2 select-none shadow-xs">
+      {/* Mobile Fixed Top Bar (iOS 26 Liquid Glass) */}
+      <div className="md:hidden fixed top-0 inset-x-0 z-40 ios26-glass px-3.5 py-2.5 pt-[max(0.625rem,env(safe-area-inset-top))] flex items-center justify-between gap-2 select-none">
         <div className="flex items-center gap-2 min-w-0">
           {canGoBack || currentModule !== "dashboard" || focusMode ? (
             <button
@@ -220,28 +227,51 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 onGoBack?.();
               }}
               aria-label="Revenir en arrière"
-              className="h-9 px-3 rounded-full bg-[#121316] text-white text-xs font-bold flex items-center gap-1.5 shrink-0 shadow-sm active:scale-95 transition-transform"
+              className={`h-9 px-3 rounded-full text-xs font-bold flex items-center gap-1.5 shrink-0 shadow-sm active:scale-95 transition-transform ${
+                isDark ? "bg-white/15 text-white" : "bg-slate-900 text-white"
+              }`}
             >
               <ArrowLeft className="h-3.5 w-3.5" />
               <span>Retour</span>
             </button>
           ) : (
             <div className="flex items-end gap-1.5 pl-1 shrink-0">
-              <span className="font-logo text-2xl font-bold tracking-wide text-[#121316] leading-none">
+              <span
+                className={`font-logo text-2xl font-bold tracking-wide leading-none ${
+                  isDark ? "text-white" : "text-slate-900"
+                }`}
+              >
                 Alfred
               </span>
-              <span className="h-2 w-2 rounded-full bg-[#f7b5d5] mb-0.5" />
+              <span className="h-2 w-2 rounded-full bg-sky-400 mb-0.5" />
             </div>
           )}
 
           {(currentModule !== "dashboard" || focusMode) && (
-            <span className="text-sm font-extrabold text-slate-900 truncate">
+            <span
+              className={`text-sm font-extrabold truncate ${
+                isDark ? "text-white" : "text-slate-900"
+              }`}
+            >
               {currentTitle}
             </span>
           )}
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-1.5 shrink-0">
+          {onToggleTheme && (
+            <button
+              type="button"
+              onClick={() => onToggleTheme(isDark ? "light" : "dark")}
+              aria-label={isDark ? "Passer en mode clair" : "Passer en mode sombre"}
+              className={`h-9 w-9 rounded-full ios26-glass-subtle flex items-center justify-center active:scale-95 transition-transform ${
+                isDark ? "text-amber-300" : "text-slate-700"
+              }`}
+            >
+              {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+            </button>
+          )}
+
           <button
             type="button"
             onClick={() => {
@@ -250,7 +280,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             }}
             aria-label="Brain Dump"
             title="Brain Dump"
-            className="h-9 w-9 rounded-full bg-[#f7da64] text-[#121316] flex items-center justify-center shadow-sm active:scale-95 transition-transform"
+            className="h-9 w-9 rounded-full bg-sky-500 text-white flex items-center justify-center shadow-sm active:scale-95 transition-transform"
           >
             <PlusCircle className="h-4 w-4" />
           </button>
@@ -259,7 +289,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
             type="button"
             onClick={() => setMobileOpen(true)}
             aria-label="Ouvrir le menu"
-            className="h-9 px-3 rounded-full bg-[#121316] text-white text-xs font-bold flex items-center gap-1.5 relative shadow-sm active:scale-95 transition-transform"
+            className={`h-9 px-3 rounded-full text-xs font-bold flex items-center gap-1.5 relative shadow-sm active:scale-95 transition-transform ${
+              isDark ? "bg-white/15 text-white" : "bg-slate-900 text-white"
+            }`}
           >
             <Menu className="h-4 w-4" />
             <span>Menu</span>
@@ -273,7 +305,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
       {/* Mobile Drawer Backdrop */}
       {mobileOpen && (
         <div
-          className="md:hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px]"
+          className="md:hidden fixed inset-0 z-50 bg-black/40 backdrop-blur-xs"
           onClick={() => setMobileOpen(false)}
           aria-hidden="true"
         />
@@ -284,22 +316,38 @@ export const Sidebar: React.FC<SidebarProps> = ({
           collapsed ? "md:w-20" : "md:w-60"
         } fixed inset-y-0 left-0 z-50 w-[84vw] max-w-[300px] ${
           mobileOpen ? "translate-x-0" : "-translate-x-full"
-        } md:translate-x-0 md:static bg-[#121316] text-slate-300 rounded-r-[2rem] md:rounded-[2.2rem] p-3.5 md:p-4 flex flex-col justify-between shrink-0 select-none shadow-2xl md:shadow-xl md:my-3 md:ml-3 h-dvh md:h-[calc(100vh-1.5rem)] transition-transform md:transition-all duration-200 ease-out`}
+        } md:translate-x-0 md:static ios26-glass ${
+          isDark ? "text-slate-100" : "text-slate-900"
+        } rounded-r-[2rem] md:rounded-[2rem] p-3.5 md:p-4 flex flex-col justify-between shrink-0 select-none md:my-3 md:ml-3 h-dvh md:h-[calc(100vh-1.5rem)] transition-transform md:transition-all duration-200 ease-out`}
       >
       {/* Brand Header + Quick Controls + Search + Scrollable Nav */}
       <div className="flex flex-col min-h-0 flex-1">
-        <div className="flex items-center justify-between px-2 pt-1 pb-3 border-b border-slate-800/80 relative shrink-0">
+        <div
+          className={`flex items-center justify-between px-2 pt-1 pb-3 border-b relative shrink-0 ${
+            isDark ? "border-white/10" : "border-slate-900/10"
+          }`}
+        >
           {!collapsed ? (
             <div className="flex items-end gap-2">
-              <span className="font-logo text-2xl font-bold tracking-wide text-white leading-[1.05]">
+              <span
+                className={`font-logo text-2xl font-bold tracking-wide leading-[1.05] ${
+                  isDark ? "text-white" : "text-slate-900"
+                }`}
+              >
                 Alfred
               </span>
-              <span className="h-2 w-2 rounded-full bg-[#f7b5d5] mb-1.5" />
+              <span className="h-2 w-2 rounded-full bg-sky-400 mb-1.5" />
             </div>
           ) : (
             <div className="mx-auto flex items-center justify-center py-1">
-              <span className="font-logo text-xl font-bold text-white">A</span>
-              <span className="h-2 w-2 rounded-full bg-[#f7b5d5] ml-0.5 mb-2" />
+              <span
+                className={`font-logo text-xl font-bold ${
+                  isDark ? "text-white" : "text-slate-900"
+                }`}
+              >
+                A
+              </span>
+              <span className="h-2 w-2 rounded-full bg-sky-400 ml-0.5 mb-2" />
             </div>
           )}
 
@@ -308,7 +356,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
             type="button"
             onClick={() => setMobileOpen(false)}
             aria-label="Fermer le menu"
-            className="md:hidden h-8 w-8 rounded-full bg-white/10 text-slate-200 hover:bg-white/20 flex items-center justify-center"
+            className={`md:hidden h-8 w-8 rounded-full ios26-glass-subtle flex items-center justify-center ${
+              isDark ? "text-slate-200" : "text-slate-700"
+            }`}
           >
             <X className="h-4 w-4" />
           </button>
@@ -331,16 +381,22 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
         {/* Top-right icons + Search moved into Sidebar */}
         {!collapsed ? (
-          <div className="pt-2.5 pb-2 border-b border-slate-800/80 space-y-2 shrink-0 relative z-40">
+          <div
+            className={`pt-2.5 pb-2 border-b space-y-2 shrink-0 relative z-40 ${
+              isDark ? "border-white/10" : "border-slate-900/10"
+            }`}
+          >
             {/* Quick Icons Row */}
             <div className="flex items-center justify-between gap-1.5 px-1">
               <button
                 type="button"
                 onClick={() => handleSelect("parametres")}
-                className={`h-8 flex-1 rounded-xl flex items-center justify-center transition-colors ${
+                className={`h-8 flex-1 rounded-full flex items-center justify-center transition-all ${
                   currentModule === "parametres"
-                    ? "bg-[#f7b5d5] text-[#121316]"
-                    : "bg-slate-900/90 text-slate-300 hover:bg-white/10 hover:text-white"
+                    ? "bg-sky-500 text-white shadow-sm"
+                    : isDark
+                      ? "ios26-glass-subtle text-slate-200 hover:bg-white/15"
+                      : "ios26-glass-subtle text-slate-700 hover:bg-white/80"
                 }`}
                 title="Mon Profil"
                 aria-label="Mon Profil"
@@ -351,41 +407,49 @@ export const Sidebar: React.FC<SidebarProps> = ({
               <button
                 type="button"
                 onClick={() => handleSelect("emails")}
-                className={`h-8 flex-1 rounded-xl flex items-center justify-center transition-colors relative ${
+                className={`h-8 flex-1 rounded-full flex items-center justify-center transition-all relative ${
                   currentModule === "emails"
-                    ? "bg-[#f7b5d5] text-[#121316]"
-                    : "bg-slate-900/90 text-slate-300 hover:bg-white/10 hover:text-white"
+                    ? "bg-sky-500 text-white shadow-sm"
+                    : isDark
+                      ? "ios26-glass-subtle text-slate-200 hover:bg-white/15"
+                      : "ios26-glass-subtle text-slate-700 hover:bg-white/80"
                 }`}
                 title="Secrétariat & Emails en attente"
                 aria-label="Secrétariat & Emails en attente"
               >
                 <Bell className="h-3.5 w-3.5" />
                 {pendingEmailsCount > 0 && (
-                  <span className="absolute top-1.5 right-2 h-1.5 w-1.5 rounded-full bg-[#f7b5d5]" />
+                  <span className="absolute top-1.5 right-2 h-1.5 w-1.5 rounded-full bg-rose-500" />
                 )}
               </button>
 
               <button
                 type="button"
                 onClick={() => handleSelect("historique")}
-                className={`h-8 flex-1 rounded-xl flex items-center justify-center transition-colors relative ${
+                className={`h-8 flex-1 rounded-full flex items-center justify-center transition-all relative ${
                   currentModule === "historique"
-                    ? "bg-[#f7b5d5] text-[#121316]"
-                    : "bg-slate-900/90 text-slate-300 hover:bg-white/10 hover:text-white"
+                    ? "bg-sky-500 text-white shadow-sm"
+                    : isDark
+                      ? "ios26-glass-subtle text-slate-200 hover:bg-white/15"
+                      : "ios26-glass-subtle text-slate-700 hover:bg-white/80"
                 }`}
                 title="Historique des commandes"
                 aria-label="Historique des commandes"
               >
                 <History className="h-3.5 w-3.5" />
                 {undoableHistoryCount > 0 && (
-                  <span className="absolute top-1.5 right-2 h-1.5 w-1.5 rounded-full bg-[#f7da64]" />
+                  <span className="absolute top-1.5 right-2 h-1.5 w-1.5 rounded-full bg-amber-400" />
                 )}
               </button>
 
               <button
                 type="button"
                 onClick={() => handleSelect("parametres")}
-                className="h-8 flex-1 rounded-xl bg-slate-900/90 text-slate-300 hover:bg-white/10 hover:text-white flex items-center justify-center transition-colors"
+                className={`h-8 flex-1 rounded-full flex items-center justify-center transition-all ${
+                  isDark
+                    ? "ios26-glass-subtle text-slate-200 hover:bg-white/15"
+                    : "ios26-glass-subtle text-slate-700 hover:bg-white/80"
+                }`}
                 title="Réglages"
                 aria-label="Réglages"
               >
@@ -395,7 +459,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
             {/* Search Bar */}
             <div className="relative">
-              <div className="bg-slate-900/90 border border-slate-800 rounded-full px-2 py-1 flex items-center gap-2 focus-within:border-[#f7b5d5]/70 transition-colors">
+              <div className="ios26-glass-subtle rounded-full px-2 py-1 flex items-center gap-2 focus-within:ring-2 focus-within:ring-sky-400/50 transition-all">
                 <button
                   type="button"
                   onClick={() => {
@@ -403,7 +467,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     searchInputRef.current?.focus();
                   }}
                   aria-label="Rechercher"
-                  className="h-6 w-6 rounded-full bg-[#f7b5d5] text-[#121316] flex items-center justify-center shrink-0 hover:scale-105 transition-transform"
+                  className="h-6 w-6 rounded-full bg-sky-500 text-white flex items-center justify-center shrink-0 hover:scale-105 transition-transform"
                 >
                   <Search className="h-3 w-3 stroke-[2.5]" />
                 </button>
@@ -430,7 +494,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     setIsSearchOpen(true);
                   }}
                   placeholder="Rechercher..."
-                  className="flex-1 bg-transparent text-xs text-white placeholder:text-slate-500 focus:outline-none min-w-0"
+                  className={`flex-1 bg-transparent text-xs focus:outline-none min-w-0 ${
+                    isDark
+                      ? "text-white placeholder:text-slate-400"
+                      : "text-slate-900 placeholder:text-slate-500"
+                  }`}
                 />
 
                 {(query || activeFilter !== "Tous") && (
@@ -510,7 +578,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
             </div>
           </div>
         ) : (
-          <div className="pt-2.5 pb-2 border-b border-slate-800/80 flex flex-col items-center gap-1.5 shrink-0">
+          <div
+            className={`pt-2.5 pb-2 border-b flex flex-col items-center gap-1.5 shrink-0 ${
+              isDark ? "border-white/10" : "border-slate-900/10"
+            }`}
+          >
             <button
               type="button"
               onClick={() => {
@@ -519,20 +591,22 @@ export const Sidebar: React.FC<SidebarProps> = ({
               }}
               title="Rechercher"
               aria-label="Rechercher"
-              className="h-8 w-8 rounded-full bg-[#f7b5d5] text-[#121316] flex items-center justify-center hover:scale-105 transition-transform"
+              className="h-8 w-8 rounded-full bg-sky-500 text-white flex items-center justify-center hover:scale-105 transition-transform"
             >
               <Search className="h-3.5 w-3.5 stroke-[2.5]" />
             </button>
             <button
               type="button"
-              onClick={() => onSelectModule("emails")}
+              onClick={() => handleSelect("emails")}
               title="Secrétariat & Emails en attente"
               aria-label="Secrétariat & Emails en attente"
-              className="h-8 w-8 rounded-xl bg-slate-900/90 text-slate-300 hover:bg-white/10 hover:text-white flex items-center justify-center relative"
+              className={`h-8 w-8 rounded-full ios26-glass-subtle flex items-center justify-center relative ${
+                isDark ? "text-slate-200" : "text-slate-700"
+              }`}
             >
               <Bell className="h-3.5 w-3.5" />
               {pendingEmailsCount > 0 && (
-                <span className="absolute top-1.5 right-1.5 h-1.5 w-1.5 rounded-full bg-[#f7b5d5]" />
+                <span className="absolute top-1.5 right-1.5 h-1.5 w-1.5 rounded-full bg-rose-500" />
               )}
             </button>
           </div>
@@ -557,16 +631,24 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 title={item.label}
                 className={`w-full flex items-center ${
                   collapsed ? "justify-center px-2" : "justify-between px-3"
-                } py-2 md:py-1.5 rounded-xl text-xs font-medium transition-all ${
+                } py-2 md:py-1.5 rounded-full text-xs font-medium transition-all ${
                   isActive
-                    ? "text-[#f7b5d5] font-bold bg-white/5 shadow-sm"
-                    : "text-slate-400 hover:text-slate-100 hover:bg-white/5"
+                    ? isDark
+                      ? "bg-white/15 text-white font-bold shadow-sm"
+                      : "bg-white/90 text-slate-950 font-bold shadow-sm"
+                    : isDark
+                      ? "text-slate-300 hover:text-white hover:bg-white/10"
+                      : "text-slate-700 hover:text-slate-950 hover:bg-white/60"
                 }`}
               >
                 <div className="flex items-center gap-2.5">
                   <Icon
                     className={`h-4 w-4 shrink-0 ${
-                      isActive ? "text-[#f7b5d5]" : "text-slate-400"
+                      isActive
+                        ? "text-sky-500"
+                        : isDark
+                          ? "text-slate-400"
+                          : "text-slate-500"
                     }`}
                   />
                   {!collapsed && <span>{item.label}</span>}
@@ -576,8 +658,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
                   <span
                     className={`text-[9px] px-1.5 py-0.5 rounded-full font-bold ${
                       isActive
-                        ? "bg-[#f7b5d5] text-[#121316]"
-                        : "bg-slate-800 text-slate-300"
+                        ? "bg-sky-500 text-white"
+                        : isDark
+                          ? "bg-white/10 text-slate-200"
+                          : "bg-sky-500/15 text-sky-700"
                     }`}
                   >
                     {item.badge}
@@ -589,7 +673,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
         </div>
 
         {/* Section 2: Tools & Focus */}
-        <div className="pt-3.5 space-y-0.5 border-t border-slate-800/80 mt-2.5">
+        <div
+          className={`pt-3.5 space-y-0.5 border-t mt-2.5 ${
+            isDark ? "border-white/10" : "border-slate-900/10"
+          }`}
+        >
           {!collapsed && (
             <span className="text-[10px] uppercase font-bold tracking-widest text-slate-500 px-3 block mb-1.5">
               Outils & Focus
@@ -604,10 +692,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
             title="Mode Focus"
             className={`w-full flex items-center ${
               collapsed ? "justify-center px-2" : "justify-between px-3"
-            } py-2 md:py-1.5 rounded-xl text-xs font-medium transition-all ${
+            } py-2 md:py-1.5 rounded-full text-xs font-medium transition-all ${
               focusMode
-                ? "bg-[#f7b5d5] text-[#121316] font-bold"
-                : "text-slate-400 hover:text-slate-100 hover:bg-white/5"
+                ? "bg-sky-500 text-white font-bold shadow-sm"
+                : isDark
+                  ? "text-slate-300 hover:text-white hover:bg-white/10"
+                  : "text-slate-700 hover:text-slate-950 hover:bg-white/60"
             }`}
           >
             <div className="flex items-center gap-2.5">
@@ -625,9 +715,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
             title="Brain Dump"
             className={`w-full flex items-center ${
               collapsed ? "justify-center px-2" : "gap-2.5 px-3"
-            } py-2 md:py-1.5 rounded-xl text-xs font-medium text-slate-400 hover:text-slate-100 hover:bg-white/5 transition-all`}
+            } py-2 md:py-1.5 rounded-full text-xs font-medium transition-all ${
+              isDark
+                ? "text-slate-300 hover:text-white hover:bg-white/10"
+                : "text-slate-700 hover:text-slate-950 hover:bg-white/60"
+            }`}
           >
-            <PlusCircle className="h-4 w-4 text-[#f7da64] shrink-0" />
+            <PlusCircle className="h-4 w-4 text-amber-500 shrink-0" />
             {!collapsed && <span>Brain Dump</span>}
           </button>
 
@@ -636,10 +730,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
             title="Historique des commandes"
             className={`w-full flex items-center ${
               collapsed ? "justify-center px-2" : "justify-between px-3"
-            } py-2 md:py-1.5 rounded-xl text-xs font-medium transition-all ${
+            } py-2 md:py-1.5 rounded-full text-xs font-medium transition-all ${
               currentModule === "historique"
-                ? "text-[#f7b5d5] font-bold bg-white/5"
-                : "text-slate-400 hover:text-slate-100 hover:bg-white/5"
+                ? isDark
+                  ? "bg-white/15 text-white font-bold shadow-sm"
+                  : "bg-white/90 text-slate-950 font-bold shadow-sm"
+                : isDark
+                  ? "text-slate-300 hover:text-white hover:bg-white/10"
+                  : "text-slate-700 hover:text-slate-950 hover:bg-white/60"
             }`}
           >
             <div className="flex items-center gap-2.5">
@@ -650,8 +748,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
               <span
                 className={`text-[9px] px-1.5 py-0.5 rounded-full font-bold ${
                   currentModule === "historique"
-                    ? "bg-[#f7b5d5] text-[#121316]"
-                    : "bg-slate-800 text-slate-300"
+                    ? "bg-sky-500 text-white"
+                    : isDark
+                      ? "bg-white/10 text-slate-200"
+                      : "bg-sky-500/15 text-sky-700"
                 }`}
               >
                 {undoableHistoryCount}
@@ -664,10 +764,14 @@ export const Sidebar: React.FC<SidebarProps> = ({
             title="Paramètres"
             className={`w-full flex items-center ${
               collapsed ? "justify-center px-2" : "gap-2.5 px-3"
-            } py-2 md:py-1.5 rounded-xl text-xs font-medium transition-all ${
+            } py-2 md:py-1.5 rounded-full text-xs font-medium transition-all ${
               currentModule === "parametres"
-                ? "text-[#f7b5d5] font-bold bg-white/5"
-                : "text-slate-400 hover:text-slate-100 hover:bg-white/5"
+                ? isDark
+                  ? "bg-white/15 text-white font-bold shadow-sm"
+                  : "bg-white/90 text-slate-950 font-bold shadow-sm"
+                : isDark
+                  ? "text-slate-300 hover:text-white hover:bg-white/10"
+                  : "text-slate-700 hover:text-slate-950 hover:bg-white/60"
             }`}
           >
             <Settings className="h-4 w-4 shrink-0" />
@@ -677,58 +781,107 @@ export const Sidebar: React.FC<SidebarProps> = ({
         </div>
       </div>
 
-      {/* Footer Energy level badge */}
+      {/* Footer Theme Switch + Energy level badge */}
       {!collapsed ? (
-        <div className="p-2.5 bg-slate-900/90 rounded-2xl border border-slate-800/60 space-y-1.5 mt-2.5 shrink-0">
-          <div className="flex items-center justify-between text-[11px]">
-            <span className="text-slate-400">Énergie TDAH :</span>
-            <span className="font-bold text-[#f7da64]">
-              {energy === "low" ? "Douce" : energy === "medium" ? "Modérée" : "Optimale"}
-            </span>
-          </div>
-          <div className="grid grid-cols-3 gap-1 text-[10px]">
-            <button
-              onClick={() => onSetEnergy("low")}
-              className={`py-1 rounded-lg font-bold transition-all ${
-                energy === "low"
-                  ? "bg-[#f7da64] text-[#121316]"
-                  : "bg-slate-800 text-slate-400 hover:text-white"
-              }`}
-            >
-              Basse
-            </button>
-            <button
-              onClick={() => onSetEnergy("medium")}
-              className={`py-1 rounded-lg font-bold transition-all ${
-                energy === "medium"
-                  ? "bg-[#a8bf6f] text-[#121316]"
-                  : "bg-slate-800 text-slate-400 hover:text-white"
-              }`}
-            >
-              Mod.
-            </button>
-            <button
-              onClick={() => onSetEnergy("high")}
-              className={`py-1 rounded-lg font-bold transition-all ${
-                energy === "high"
-                  ? "bg-[#99b7e3] text-[#121316]"
-                  : "bg-slate-800 text-slate-400 hover:text-white"
-              }`}
-            >
-              Haute
-            </button>
+        <div className="space-y-2 mt-2 shrink-0">
+          {onToggleTheme && (
+            <div className="p-1 rounded-full ios26-glass-subtle grid grid-cols-2 gap-1 text-[11px] font-bold">
+              <button
+                type="button"
+                onClick={() => onToggleTheme("light")}
+                className={`py-1 rounded-full flex items-center justify-center gap-1 transition-all ${
+                  !isDark
+                    ? "bg-white text-slate-900 shadow-xs"
+                    : "text-slate-400 hover:text-white"
+                }`}
+              >
+                <Sun className="h-3 w-3" />
+                <span>Clair</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => onToggleTheme("dark")}
+                className={`py-1 rounded-full flex items-center justify-center gap-1 transition-all ${
+                  isDark
+                    ? "bg-white/15 text-white shadow-xs"
+                    : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                <Moon className="h-3 w-3" />
+                <span>Sombre</span>
+              </button>
+            </div>
+          )}
+
+          <div className="p-2.5 ios26-glass-subtle rounded-2xl space-y-1.5">
+            <div className="flex items-center justify-between text-[11px]">
+              <span className={isDark ? "text-slate-400" : "text-slate-600"}>Énergie TDAH :</span>
+              <span className="font-bold text-amber-500">
+                {energy === "low" ? "Douce" : energy === "medium" ? "Modérée" : "Optimale"}
+              </span>
+            </div>
+            <div className="grid grid-cols-3 gap-1 text-[10px]">
+              <button
+                onClick={() => onSetEnergy("low")}
+                className={`py-1 rounded-full font-bold transition-all ${
+                  energy === "low"
+                    ? "bg-[#f7da64] text-[#121316]"
+                    : isDark
+                      ? "bg-white/5 text-slate-400 hover:text-white"
+                      : "bg-white/60 text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                Basse
+              </button>
+              <button
+                onClick={() => onSetEnergy("medium")}
+                className={`py-1 rounded-full font-bold transition-all ${
+                  energy === "medium"
+                    ? "bg-[#a8bf6f] text-[#121316]"
+                    : isDark
+                      ? "bg-white/5 text-slate-400 hover:text-white"
+                      : "bg-white/60 text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                Mod.
+              </button>
+              <button
+                onClick={() => onSetEnergy("high")}
+                className={`py-1 rounded-full font-bold transition-all ${
+                  energy === "high"
+                    ? "bg-[#99b7e3] text-[#121316]"
+                    : isDark
+                      ? "bg-white/5 text-slate-400 hover:text-white"
+                      : "bg-white/60 text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                Haute
+              </button>
+            </div>
           </div>
         </div>
       ) : (
-        <button
-          onClick={() =>
-            onSetEnergy(energy === "low" ? "medium" : energy === "medium" ? "high" : "low")
-          }
-          title={`Énergie : ${energy} (cliquer pour changer)`}
-          className="mt-4 mx-auto h-9 w-9 rounded-full bg-slate-900 border border-slate-800 flex items-center justify-center text-[10px] font-bold text-[#f7da64]"
-        >
-          {energy === "low" ? "B" : energy === "medium" ? "M" : "H"}
-        </button>
+        <div className="mt-4 flex flex-col items-center gap-2">
+          {onToggleTheme && (
+            <button
+              type="button"
+              onClick={() => onToggleTheme(isDark ? "light" : "dark")}
+              title={isDark ? "Passer en mode clair" : "Passer en mode sombre"}
+              className="h-9 w-9 rounded-full ios26-glass-subtle flex items-center justify-center"
+            >
+              {isDark ? <Sun className="h-4 w-4 text-amber-300" /> : <Moon className="h-4 w-4 text-slate-700" />}
+            </button>
+          )}
+          <button
+            onClick={() =>
+              onSetEnergy(energy === "low" ? "medium" : energy === "medium" ? "high" : "low")
+            }
+            title={`Énergie : ${energy} (cliquer pour changer)`}
+            className="h-9 w-9 rounded-full ios26-glass-subtle flex items-center justify-center text-[10px] font-bold text-amber-500"
+          >
+            {energy === "low" ? "B" : energy === "medium" ? "M" : "H"}
+          </button>
+        </div>
       )}
       </aside>
     </>

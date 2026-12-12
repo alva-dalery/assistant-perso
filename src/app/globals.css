@@ -3,17 +3,136 @@
 @tailwind utilities;
 
 :root {
-  --canvas-bg: #f6f3eb;
-  --app-bg: #faf8f2;
-  --sidebar-bg: #121316;
+  --canvas-bg: #eef2f8;
+  --app-bg: #eef2f8;
+  --sidebar-bg: rgba(255, 255, 255, 0.62);
+  --ios-canvas: radial-gradient(circle at 10% 15%, rgba(191, 219, 254, 0.72), transparent 42%),
+    radial-gradient(circle at 88% 18%, rgba(251, 207, 232, 0.6), transparent 40%),
+    radial-gradient(circle at 75% 85%, rgba(167, 243, 208, 0.5), transparent 42%),
+    #eef2f8;
+  --ios-glass: rgba(255, 255, 255, 0.66);
+  --ios-glass-strong: rgba(255, 255, 255, 0.84);
+  --ios-glass-subtle: rgba(255, 255, 255, 0.52);
+  --ios-glass-border: rgba(255, 255, 255, 0.84);
+  --ios-glass-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95), 0 10px 28px rgba(15, 23, 42, 0.06);
+  --ios-text: #0f172a;
+  --ios-muted: #64748b;
+}
+
+html[data-theme="dark"] {
+  --canvas-bg: #0a0c12;
+  --app-bg: #0a0c12;
+  --sidebar-bg: rgba(24, 28, 38, 0.65);
+  --ios-canvas: radial-gradient(circle at 12% 18%, rgba(99, 102, 241, 0.24), transparent 42%),
+    radial-gradient(circle at 86% 14%, rgba(244, 114, 182, 0.18), transparent 38%),
+    radial-gradient(circle at 70% 85%, rgba(45, 212, 191, 0.14), transparent 40%),
+    #0a0c12;
+  --ios-glass: rgba(22, 26, 36, 0.72);
+  --ios-glass-strong: rgba(28, 32, 44, 0.88);
+  --ios-glass-subtle: rgba(255, 255, 255, 0.07);
+  --ios-glass-border: rgba(255, 255, 255, 0.14);
+  --ios-glass-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 14px 36px rgba(0, 0, 0, 0.38);
+  --ios-text: #f8fafc;
+  --ios-muted: #94a3b8;
 }
 
 body {
-  background-color: var(--canvas-bg);
-  color: #1e293b;
+  background: var(--ios-canvas);
+  background-attachment: fixed;
+  color: var(--ios-text);
   font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  transition: background 0.25s ease, color 0.25s ease;
+}
+
+.ios26-canvas {
+  background: var(--ios-canvas);
+  color: var(--ios-text);
+}
+
+.ios26-glass {
+  background: var(--ios-glass);
+  backdrop-filter: blur(26px) saturate(185%);
+  -webkit-backdrop-filter: blur(26px) saturate(185%);
+  border: 1px solid var(--ios-glass-border);
+  box-shadow: var(--ios-glass-shadow);
+}
+
+.ios26-glass-subtle {
+  background: var(--ios-glass-subtle);
+  border: 1px solid var(--ios-glass-border);
+}
+
+/* Uniform Liquid Glass treatment across all modules */
+.ios26-stage .bg-white,
+.ios26-stage .bg-white\/85,
+.ios26-stage .bg-white\/90,
+.ios26-stage .bg-white\/80,
+.ios26-stage .bg-white\/95 {
+  background-color: var(--ios-glass) !important;
+  backdrop-filter: blur(22px) saturate(180%);
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
+  border-color: var(--ios-glass-border) !important;
+  box-shadow: var(--ios-glass-shadow);
+}
+
+html[data-theme="dark"] .ios26-stage .bg-\[\#FAF8F2\],
+html[data-theme="dark"] .ios26-stage .bg-\[\#FAF7F2\],
+html[data-theme="dark"] .ios26-stage .bg-slate-50,
+html[data-theme="dark"] .ios26-stage .bg-slate-100,
+html[data-theme="dark"] .ios26-stage .bg-stone-50,
+html[data-theme="dark"] .ios26-stage .bg-stone-100 {
+  background-color: rgba(255, 255, 255, 0.06) !important;
+}
+
+html[data-theme="dark"] .ios26-stage .text-slate-900,
+html[data-theme="dark"] .ios26-stage .text-slate-800,
+html[data-theme="dark"] .ios26-stage .text-\[\#121316\],
+html[data-theme="dark"] .ios26-stage .text-stone-900,
+html[data-theme="dark"] .ios26-stage .text-stone-800 {
+  color: #f8fafc !important;
+}
+
+html[data-theme="dark"] .ios26-stage .text-slate-700,
+html[data-theme="dark"] .ios26-stage .text-slate-600,
+html[data-theme="dark"] .ios26-stage .text-stone-700,
+html[data-theme="dark"] .ios26-stage .text-stone-600 {
+  color: #cbd5e1 !important;
+}
+
+html[data-theme="dark"] .ios26-stage .text-slate-500,
+html[data-theme="dark"] .ios26-stage .text-slate-400,
+html[data-theme="dark"] .ios26-stage .text-stone-500 {
+  color: #94a3b8 !important;
+}
+
+html[data-theme="dark"] .ios26-stage .border-slate-200,
+html[data-theme="dark"] .ios26-stage .border-slate-200\/80,
+html[data-theme="dark"] .ios26-stage .border-slate-200\/90,
+html[data-theme="dark"] .ios26-stage .border-\[\#E7E2D4\],
+html[data-theme="dark"] .ios26-stage .border-stone-200 {
+  border-color: rgba(255, 255, 255, 0.13) !important;
+}
+
+html[data-theme="dark"] .ios26-stage input,
+html[data-theme="dark"] .ios26-stage textarea,
+html[data-theme="dark"] .ios26-stage select {
+  color: #f8fafc;
+}
+
+/* Preserve dark ink on pastel cards in dark mode */
+html[data-theme="dark"] .ios26-stage .bg-\[\#f7da64\],
+html[data-theme="dark"] .ios26-stage .bg-\[\#f7da64\] *,
+html[data-theme="dark"] .ios26-stage .bg-\[\#f7b5d5\],
+html[data-theme="dark"] .ios26-stage .bg-\[\#f7b5d5\] *,
+html[data-theme="dark"] .ios26-stage .bg-\[\#a8bf6f\],
+html[data-theme="dark"] .ios26-stage .bg-\[\#a8bf6f\] *,
+html[data-theme="dark"] .ios26-stage .bg-\[\#99b7e3\],
+html[data-theme="dark"] .ios26-stage .bg-\[\#99b7e3\] *,
+html[data-theme="dark"] .ios26-stage .bg-\[\#fce4ec\],
+html[data-theme="dark"] .ios26-stage .bg-\[\#fce4ec\] * {
+  color: #121316 !important;
 }
 
 /* Custom fonts & decorative elements */

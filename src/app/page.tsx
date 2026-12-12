@@ -65,6 +65,7 @@ import type {
 export default function Home() {
   const [currentModule, setCurrentModule] = useState<ModuleType>("dashboard");
   const [moduleHistory, setModuleHistory] = useState<ModuleType[]>(["dashboard"]);
+  const [themeMode, setThemeMode] = useState<"light" | "dark">("light");
   const currentModuleRef = useRef<ModuleType>(currentModule);
   currentModuleRef.current = currentModule;
   const moduleHistoryRef = useRef<ModuleType[]>(moduleHistory);
@@ -84,6 +85,32 @@ export default function Home() {
   const [commandHistory, setCommandHistory] = useState<CommandHistoryEntry[]>([]);
   const appStateRef = useRef<AppState>(appState);
   appStateRef.current = appState;
+
+  const handleToggleTheme = useCallback((mode: "light" | "dark") => {
+    setThemeMode(mode);
+    if (typeof document !== "undefined") {
+      document.documentElement.setAttribute("data-theme", mode);
+    }
+    if (typeof window !== "undefined") {
+      try {
+        window.localStorage.setItem("assistantPerso.theme.v1", mode);
+      } catch {
+        // Ignore storage quota errors
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    try {
+      const saved = window.localStorage.getItem("assistantPerso.theme.v1");
+      const resolved: "light" | "dark" = saved === "dark" ? "dark" : "light";
+      setThemeMode(resolved);
+      document.documentElement.setAttribute("data-theme", resolved);
+    } catch {
+      document.documentElement.setAttribute("data-theme", "light");
+    }
+  }, []);
 
   const navigateToModule = useCallback(
     (mod: ModuleType) => {
@@ -1399,19 +1426,19 @@ export default function Home() {
   );
 
   return (
-    <div className="min-h-screen md:h-screen md:overflow-hidden w-full bg-[#FAF8F2] flex flex-col md:flex-row font-sans selection:bg-[#f7b5d5] selection:text-slate-900 overflow-x-hidden">
+    <div className="min-h-screen md:h-screen md:overflow-hidden w-full ios26-canvas flex flex-col md:flex-row font-sans selection:bg-sky-400/30 overflow-x-hidden">
       {/* Toast notification */}
       {toastMessage && (
-        <div className="fixed bottom-4 left-4 right-4 md:left-auto md:bottom-6 md:right-6 z-50 bg-[#121316] text-white font-bold px-4 py-2.5 rounded-2xl md:rounded-full shadow-2xl text-xs flex items-center justify-between md:justify-start gap-2.5 animate-in fade-in slide-in-from-bottom-4 duration-200">
+        <div className="fixed bottom-4 left-4 right-4 md:left-auto md:bottom-6 md:right-6 z-50 ios26-glass font-bold px-4 py-2.5 rounded-2xl md:rounded-full text-xs flex items-center justify-between md:justify-start gap-2.5 animate-in fade-in slide-in-from-bottom-4 duration-200">
           <div className="flex items-center gap-2 min-w-0">
-            <span className="text-[#f7da64] shrink-0">✓</span>
+            <span className="text-sky-500 shrink-0">✓</span>
             <span className="truncate">{toastMessage}</span>
           </div>
           {toastUndoId && (
             <button
               type="button"
               onClick={() => handleUndoCommand(toastUndoId)}
-              className="ml-1 px-2.5 py-1 md:py-0.5 rounded-full bg-[#f7b5d5] text-[#121316] hover:bg-white transition-colors font-bold shrink-0"
+              className="ml-1 px-2.5 py-1 md:py-0.5 rounded-full bg-sky-500 text-white hover:bg-sky-600 transition-colors font-bold shrink-0"
             >
               Annuler
             </button>
@@ -1419,7 +1446,7 @@ export default function Home() {
         </div>
       )}
 
-      {/* Charcoal Sidebar */}
+      {/* iOS 26 Liquid Glass Sidebar */}
       <Sidebar
         currentModule={currentModule}
         onSelectModule={navigateToModule}
@@ -1434,10 +1461,12 @@ export default function Home() {
         onOpenBrainDump={() => setIsBrainDumpOpen(true)}
         canGoBack={moduleHistory.length > 1 || currentModule !== "dashboard" || appState.user.focusMode}
         onGoBack={handleGoBack}
+        themeMode={themeMode}
+        onToggleTheme={handleToggleTheme}
       />
 
       {/* Main Full-Width Stage */}
-      <div className="flex-1 flex flex-col min-w-0 min-h-0 md:h-full overflow-hidden w-full pt-[60px] md:pt-0">
+      <div className="ios26-stage flex-1 flex flex-col min-w-0 min-h-0 md:h-full overflow-hidden w-full pt-[60px] md:pt-0">
         {/* Module Canvas */}
         <main
           ref={mainScrollRef}
