@@ -16,6 +16,7 @@ import { ProjetsModule } from "@/components/modules/ProjetsModule";
 import { InformaticienModule } from "@/components/modules/InformaticienModule";
 import { TdahTagModule } from "@/components/modules/TdahTagModule";
 import { CultureModule } from "@/components/modules/CultureModule";
+import { VoyageModule } from "@/components/modules/VoyageModule";
 import { HistoriqueModule } from "@/components/modules/HistoriqueModule";
 import { ParametresModule } from "@/components/modules/ParametresModule";
 
@@ -1623,11 +1624,11 @@ export default function Home() {
               )}
 
               {currentModule === "voyage" && (
-                <div className="w-full h-[calc(100vh-2rem)] pt-1">
-                  <iframe
-                    src="/voyage-thailande/index.html"
-                    title="Voyage Thaïlande 2026"
-                    className="w-full h-full rounded-[2rem] border border-slate-200/80 bg-[#FAF7F2] shadow-sm"
+                <div className="w-full pt-2">
+                  <VoyageModule
+                    packingList={appState.packingList}
+                    onTogglePackingItem={handleTogglePackingItem}
+                    onNavigateToDressing={() => navigateToModule("dressing")}
                   />
                 </div>
               )}
