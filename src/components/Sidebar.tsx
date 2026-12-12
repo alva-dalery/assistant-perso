@@ -446,9 +446,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 type="button"
                 onClick={() => handleSelect("parametres")}
                 className={`h-8 flex-1 rounded-full flex items-center justify-center transition-all ${
-                  isDark
-                    ? "ios26-glass-subtle text-slate-200 hover:bg-white/15"
-                    : "ios26-glass-subtle text-slate-700 hover:bg-white/80"
+                  currentModule === "parametres"
+                    ? "bg-[#0088ff] text-white shadow-sm"
+                    : isDark
+                      ? "ios26-glass-subtle text-slate-200 hover:bg-white/15"
+                      : "ios26-glass-subtle text-slate-700 hover:bg-white/80"
                 }`}
                 title="Réglages"
                 aria-label="Réglages"
@@ -457,9 +459,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
               </button>
             </div>
 
-            {/* Search Bar */}
+            {/* Search Bar (Apple iOS 26 Sidebar Search Field) */}
             <div className="relative">
-              <div className="ios26-glass-subtle rounded-full px-2 py-1 flex items-center gap-2 focus-within:ring-2 focus-within:ring-sky-400/50 transition-all">
+              <div className="bg-[rgba(120,120,128,0.16)] rounded-full px-3 py-1.5 flex items-center gap-2 focus-within:ring-2 focus-within:ring-[#0088ff]/40 transition-all">
                 <button
                   type="button"
                   onClick={() => {
@@ -467,9 +469,9 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     searchInputRef.current?.focus();
                   }}
                   aria-label="Rechercher"
-                  className="h-6 w-6 rounded-full bg-sky-500 text-white flex items-center justify-center shrink-0 hover:scale-105 transition-transform"
+                  className="text-[var(--ios-muted)] flex items-center justify-center shrink-0 hover:text-[var(--ios-accent)] transition-colors"
                 >
-                  <Search className="h-3 w-3 stroke-[2.5]" />
+                  <Search className="h-3.5 w-3.5 stroke-[2.2]" />
                 </button>
 
                 <input
@@ -634,21 +636,23 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 } py-2 md:py-1.5 rounded-full text-xs font-medium transition-all ${
                   isActive
                     ? isDark
-                      ? "bg-white/15 text-white font-bold shadow-sm"
-                      : "bg-white/90 text-slate-950 font-bold shadow-sm"
+                      ? "bg-white/14 text-[#0091ff] font-semibold"
+                      : "bg-[#ededed]/90 text-[#0088ff] font-semibold"
                     : isDark
                       ? "text-slate-300 hover:text-white hover:bg-white/10"
-                      : "text-slate-700 hover:text-slate-950 hover:bg-white/60"
+                      : "text-[#1a1a1a] hover:bg-black/5"
                 }`}
               >
                 <div className="flex items-center gap-2.5">
                   <Icon
                     className={`h-4 w-4 shrink-0 ${
                       isActive
-                        ? "text-sky-500"
+                        ? isDark
+                          ? "text-[#0091ff]"
+                          : "text-[#0088ff]"
                         : isDark
                           ? "text-slate-400"
-                          : "text-slate-500"
+                          : "text-[#727272]"
                     }`}
                   />
                   {!collapsed && <span>{item.label}</span>}
@@ -656,12 +660,12 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
                 {!collapsed && item.badge !== null && (
                   <span
-                    className={`text-[9px] px-1.5 py-0.5 rounded-full font-bold ${
+                    className={`text-[10px] px-2 py-0.5 rounded-full font-semibold ${
                       isActive
-                        ? "bg-sky-500 text-white"
+                        ? "bg-[#0088ff] text-white"
                         : isDark
                           ? "bg-white/10 text-slate-200"
-                          : "bg-sky-500/15 text-sky-700"
+                          : "bg-black/5 text-[#727272]"
                     }`}
                   >
                     {item.badge}
