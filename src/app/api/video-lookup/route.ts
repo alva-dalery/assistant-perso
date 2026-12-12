@@ -850,6 +850,7 @@ export async function GET(request: Request) {
 
         return NextResponse.json({
             platform,
+            siteName: ogSiteName?.trim() || null,
             kind: resolvedKind,
             title: ogTitle ?? searchTitle,
             author,

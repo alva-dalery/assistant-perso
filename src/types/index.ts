@@ -303,6 +303,7 @@ export interface MovieItem {
   title: string;
   kind?: MediaKind;
   platform?: MediaPlatform;
+  siteName?: string;
   link?: string;
   director?: string;
   year?: string;

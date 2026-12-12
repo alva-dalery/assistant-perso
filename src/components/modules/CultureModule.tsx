@@ -89,6 +89,33 @@ function detectPlatformFromUrl(raw: string): MediaPlatform | undefined {
     }
 }
 
+function extractSiteNameFromUrl(raw?: string): string | undefined {
+    const trimmed = raw?.trim();
+    if (!trimmed) return undefined;
+    try {
+        const host = new URL(trimmed).hostname.toLowerCase().replace(/^(?:www|m)\./, "");
+        const main = host.split(".")[0];
+        if (!main || main.length < 2) return undefined;
+        return main.charAt(0).toUpperCase() + main.slice(1);
+    } catch {
+        return undefined;
+    }
+}
+
+function getPlatformDisplayLabel(
+    platform: MediaPlatform,
+    movie?: Pick<MovieItem, "siteName" | "link">
+): string {
+    if (platform !== "autre") {
+        return MEDIA_PLATFORM_LABEL[platform];
+    }
+    return (
+        movie?.siteName?.trim() ||
+        extractSiteNameFromUrl(movie?.link) ||
+        MEDIA_PLATFORM_LABEL.autre
+    );
+}
+
 /** Logo vectoriel net pour chaque plateforme vidéo supportée. */
 const PlatformLogo: React.FC<{ platform: MediaPlatform; className?: string }> = ({
     platform,
@@ -216,7 +243,7 @@ const Cover: React.FC<{
 
     return (
         <div
-            className={`relative overflow-hidden bg-gradient-to-br from-slate-800 via-slate-700 to-slate-900 ${className}`}
+            className={`relative isolate overflow-hidden bg-gradient-to-br from-slate-800 via-slate-700 to-slate-900 ${className}`}
         >
             {url && !broken ? (
                 <>
@@ -634,6 +661,7 @@ export const CultureModule: React.FC = () => {
     const [movieLink, setMovieLink] = useState("");
     const [movieKind, setMovieKind] = useState<MediaKind>("film");
     const [moviePlatform, setMoviePlatform] = useState<MediaPlatform | "">("");
+    const [movieSiteName, setMovieSiteName] = useState("");
     const [movieTitle, setMovieTitle] = useState("");
     const [movieDirector, setMovieDirector] = useState("");
     const [movieYear, setMovieYear] = useState("");
@@ -925,6 +953,7 @@ export const CultureModule: React.FC = () => {
         setMovieLink("");
         setMovieKind("film");
         setMoviePlatform("");
+        setMovieSiteName("");
         setMovieTitle("");
         setMovieDirector("");
         setMovieYear("");
@@ -942,6 +971,7 @@ export const CultureModule: React.FC = () => {
         setMovieLink(movie.link ?? "");
         setMovieKind(movie.kind ?? "film");
         setMoviePlatform(movie.platform ?? detectPlatformFromUrl(movie.link ?? "") ?? "");
+        setMovieSiteName(movie.siteName ?? "");
         setMovieTitle(movie.title);
         setMovieDirector(movie.director ?? "");
         setMovieYear(movie.year ?? "");
@@ -962,10 +992,16 @@ export const CultureModule: React.FC = () => {
         const resolvedPlatform =
             moviePlatform || (movieLink.trim() ? detectPlatformFromUrl(movieLink) : undefined);
 
+        const resolvedSiteName =
+            resolvedPlatform === "autre"
+                ? movieSiteName.trim() || extractSiteNameFromUrl(movieLink)
+                : undefined;
+
         const payload: Omit<MovieItem, "id"> = {
             title: movieTitle.trim(),
             kind: movieKind,
             platform: resolvedPlatform,
+            siteName: resolvedSiteName || undefined,
             link: movieLink.trim() || undefined,
             director: movieDirector.trim() || undefined,
             year: movieYear.trim() || undefined,
@@ -1008,6 +1044,7 @@ export const CultureModule: React.FC = () => {
             const response = await fetch(`/api/video-lookup?url=${encodeURIComponent(raw)}`);
             const data = (await response.json()) as {
                 platform?: MediaPlatform;
+                siteName?: string | null;
                 kind?: MediaKind;
                 title?: string | null;
                 author?: string | null;
@@ -1026,6 +1063,7 @@ export const CultureModule: React.FC = () => {
             if (data.platform) {
                 setMoviePlatform(data.platform);
             }
+            setMovieSiteName(data.siteName?.trim() || extractSiteNameFromUrl(raw) || "");
 
             const prevAuto = autoFilledMovieRef.current;
             const nextAuto: {
@@ -1096,7 +1134,12 @@ export const CultureModule: React.FC = () => {
             }
             autoFilledMovieRef.current = nextAuto;
 
-            const platformLabel = data.platform ? MEDIA_PLATFORM_LABEL[data.platform] : "la plateforme";
+            const platformLabel = data.platform
+                ? getPlatformDisplayLabel(data.platform, {
+                      siteName: data.siteName ?? undefined,
+                      link: raw,
+                  })
+                : "la plateforme";
             if (data.blocked && !data.title && !data.imageUrl) {
                 setFeedback(
                     `${platformLabel} détecté, mais ce site bloque la lecture automatique. Saisissez le titre et le visuel manuellement.`
@@ -1775,7 +1818,7 @@ export const CultureModule: React.FC = () => {
                                             />
                                         )}
 
-                                        <div className="absolute top-2 left-2 flex flex-wrap items-center gap-1 pointer-events-none">
+                                        <div className="absolute top-2 left-2 z-20 flex flex-wrap items-center gap-1 pointer-events-none">
                                             <span className="px-2 py-0.5 rounded-md bg-black/65 backdrop-blur-sm text-white text-[10px] font-bold">
                                                 {MEDIA_KIND_LABEL[kind]}
                                             </span>
@@ -1784,12 +1827,12 @@ export const CultureModule: React.FC = () => {
                                                     className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold shadow-sm ${MEDIA_PLATFORM_STYLE[platform]}`}
                                                 >
                                                     <PlatformLogo platform={platform} className="h-3 w-3" />
-                                                    <span>{MEDIA_PLATFORM_LABEL[platform]}</span>
+                                                    <span>{getPlatformDisplayLabel(platform, movie)}</span>
                                                 </span>
                                             )}
                                         </div>
 
-                                        <div className="absolute top-2 right-2 flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                                        <div className="absolute top-2 right-2 z-20 flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
                                             <button
                                                 type="button"
                                                 onClick={() => startEditMovie(movie)}
@@ -1849,7 +1892,7 @@ export const CultureModule: React.FC = () => {
                                                     )}
                                                     <span>
                                                         {platform
-                                                            ? `Regarder sur ${MEDIA_PLATFORM_LABEL[platform]}`
+                                                            ? `Regarder sur ${getPlatformDisplayLabel(platform, movie)}`
                                                             : "Regarder"}
                                                     </span>
                                                     <ExternalLink className="h-3 w-3 opacity-80" />
