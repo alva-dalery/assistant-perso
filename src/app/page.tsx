@@ -1433,7 +1433,7 @@ export default function Home() {
   );
 
   return (
-    <div className="min-h-screen md:h-screen md:overflow-hidden w-full ios26-canvas flex flex-col md:flex-row font-sans selection:bg-sky-400/30 overflow-x-hidden">
+    <div className="ios26-app min-h-screen md:h-screen md:overflow-hidden w-full ios26-canvas flex flex-col md:flex-row font-sans selection:bg-sky-400/30 overflow-x-hidden">
       {/* Toast notification */}
       {toastMessage && (
         <div className="fixed bottom-4 left-4 right-4 md:left-auto md:bottom-6 md:right-6 z-50 ios26-glass font-bold px-4 py-2.5 rounded-2xl md:rounded-full text-xs flex items-center justify-between md:justify-start gap-2.5 animate-in fade-in slide-in-from-bottom-4 duration-200">
