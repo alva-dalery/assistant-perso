@@ -1604,6 +1604,13 @@ export default function Home() {
                     onUpdateBiomarkers={handleUpdateBiomarkers}
                     onAddSupplement={handleAddSupplement}
                     onDeleteSupplement={handleDeleteSupplement}
+                    onSetMood={(mood: MoodState) =>
+                      setAppState((prev) => ({
+                        ...prev,
+                        user: { ...prev.user, moodToday: mood },
+                      }))
+                    }
+                    onNavigate={navigateToModule}
                   />
                 </div>
               )}
