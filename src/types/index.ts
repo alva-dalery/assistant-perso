@@ -301,6 +301,7 @@ export type MediaPlatform = "youtube" | "arte" | "francetv" | "tf1" | "autre";
 export interface MovieItem {
   id: string;
   title: string;
+  program?: string;
   kind?: MediaKind;
   platform?: MediaPlatform;
   siteName?: string;

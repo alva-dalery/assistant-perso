@@ -174,7 +174,7 @@ function formatSeconds(totalSeconds: number): string | null {
     const minutes = Math.floor((rounded % 3600) / 60);
     const seconds = rounded % 60;
     if (hours > 0) {
-        return minutes > 0 ? `${hours}h ${String(minutes).padStart(2, "0")}` : `${hours}h`;
+        return minutes > 0 ? `${hours}h${String(minutes).padStart(2, "0")}` : `${hours}h`;
     }
     if (minutes > 0) {
         return `${minutes} min`;
@@ -508,10 +508,97 @@ function normalizeForMatch(value: string): string {
         .replace(/[\u0300-\u036f]/g, "");
 }
 
+const KNOWN_REPORTAGE_SHOWS: Array<{ pattern: RegExp; label: string }> = [
+    { pattern: /\bcash[\s-]+investigation\b/i, label: "Cash Investigation" },
+    { pattern: /\boff[\s-]+investigation\b/i, label: "Off Investigation" },
+    { pattern: /\benvoy[eé][\s-]+sp[eé]cial\b/i, label: "Envoyé spécial" },
+    { pattern: /\bcompl[eé]ment[\s-]+d['’\s-]?enqu[eê]te\b/i, label: "Complément d'enquête" },
+    { pattern: /\bzone[\s-]+interdite\b/i, label: "Zone interdite" },
+    { pattern: /\bsept[\s-]+(?:a|à)[\s-]+huit\b/i, label: "Sept à huit" },
+    { pattern: /\b66[\s-]+minutes\b/i, label: "66 minutes" },
+    { pattern: /\benqu[eê]te[\s-]+exclusive\b/i, label: "Enquête exclusive" },
+    { pattern: /\bpi[eè]ces[\s-]+(?:a|à)[\s-]+conviction\b/i, label: "Pièces à conviction" },
+    { pattern: /\bsur[\s-]+le[\s-]+front\b/i, label: "Sur le front" },
+    { pattern: /\bsecrets[\s-]+d['’\s-]?histoire\b/i, label: "Secrets d'histoire" },
+    { pattern: /\bcapital\b/i, label: "Capital" },
+];
+
+function formatProgramSlug(slug: string): string {
+    return slug
+        .split("-")
+        .filter(Boolean)
+        .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
+        .join(" ");
+}
+
+function stripShowFromTitle(title: string | null, showName: string): string | null {
+    if (!title) return null;
+    const escaped = escapeRegex(showName);
+    const leading = new RegExp(`^${escaped}\\s*[|\\-–:·]\\s*`, "i");
+    const trailing = new RegExp(`\\s*[|\\-–:·]\\s*${escaped}$`, "i");
+    const stripped = title.replace(leading, "").replace(trailing, "").trim();
+    return stripped || title;
+}
+
+const GENERIC_CHANNEL_REGEX =
+    /^(arte|arte\.tv|france\s*tv|france\.tv|france t[ée]l[ée]visions|tf1\+?|youtube)$/i;
+
+function extractReportageProgram(params: {
+    url: URL;
+    title: string | null;
+    author?: string | null;
+    kind: MediaKind;
+}): { program: string | null; cleanedTitle: string | null } {
+    const title = params.title?.trim() || null;
+    if (params.kind !== "reportage" && params.kind !== "documentaire") {
+        return { program: null, cleanedTitle: title };
+    }
+
+    const haystack = `${params.url.pathname} ${title ?? ""} ${params.author ?? ""}`;
+    for (const show of KNOWN_REPORTAGE_SHOWS) {
+        if (show.pattern.test(haystack)) {
+            return {
+                program: show.label,
+                cleanedTitle: stripShowFromTitle(title, show.label),
+            };
+        }
+    }
+
+    const franceTvMatch = params.url.pathname.match(/^\/france-\d+\/([a-z0-9-]+)\//i);
+    if (franceTvMatch?.[1]) {
+        const formatted = formatProgramSlug(franceTvMatch[1]);
+        return {
+            program: formatted,
+            cleanedTitle: stripShowFromTitle(title, formatted),
+        };
+    }
+
+    const trimmedAuthor = params.author?.trim();
+    if (trimmedAuthor && !GENERIC_CHANNEL_REGEX.test(trimmedAuthor)) {
+        return {
+            program: trimmedAuthor,
+            cleanedTitle: stripShowFromTitle(title, trimmedAuthor),
+        };
+    }
+
+    if (title) {
+        const prefixMatch = title.match(/^([^|\-–·]{3,42})\s*[|\-–·]\s*(.+)$/);
+        if (prefixMatch?.[1] && prefixMatch[2]) {
+            return {
+                program: prefixMatch[1].trim(),
+                cleanedTitle: prefixMatch[2].trim(),
+            };
+        }
+    }
+
+    return { program: null, cleanedTitle: title };
+}
+
 function detectMediaKind(params: {
     url: URL;
     platform: MediaPlatform;
     title?: string | null;
+    author?: string | null;
     description?: string | null;
     ogType?: string | null;
     ldTypes?: string[];
@@ -521,7 +608,9 @@ function detectMediaKind(params: {
     const ogType = (params.ogType ?? "").toLowerCase();
     const ldTypes = params.ldTypes ?? [];
     const text = normalizeForMatch(
-        [params.title, params.description, ...(params.genres ?? [])].filter(Boolean).join(" ")
+        [params.title, params.author, params.description, ...(params.genres ?? [])]
+            .filter(Boolean)
+            .join(" ")
     );
 
     // 1. Chemin URL explicite (ARTE, France TV, TF1+)
@@ -544,7 +633,7 @@ function detectMediaKind(params: {
 
     // 3. Indices dans le titre, la description ou le genre
     if (
-        /\b(reportage|envoye special|complement d'enquete|cash investigation|zone interdite|sept a huit|66 minutes|enquete exclusive)\b/.test(
+        /\b(reportage|envoye special|complement d'enquete|cash investigation|off investigation|zone interdite|sept a huit|66 minutes|enquete exclusive)\b/.test(
             text
         )
     ) {
@@ -566,6 +655,25 @@ function detectMediaKind(params: {
     }
 
     return "video";
+}
+
+function detectFranceTvPartnerPlatform(html: string): MediaPlatform | null {
+    // 1. SVG officiel du bloc chaîne à côté du titre (ex. <svg ... data-type="channel">...#arte)
+    const channelSvgMatch = html.match(
+        /<svg[^>]*data-type=["']channel["'][^>]*>[\s\S]{0,400}?#([a-z0-9_-]+)/i
+    );
+    const svgChannel = channelSvgMatch?.[1]?.toLowerCase();
+    if (svgChannel === "arte") return "arte";
+
+    // 2. Payload Next.js / dataLayer ("channel":"arte" ou \"channel\":\"arte\")
+    if (
+        /(?:\\?"channel\\?")\s*:\s*(?:\\?"arte\\?")/i.test(html) &&
+        /(?:\\?"channelType\\?"|\\?"channel_type\\?")\s*:\s*(?:\\?"partenaire\\?")/i.test(html)
+    ) {
+        return "arte";
+    }
+
+    return null;
 }
 
 function extractTf1LandscapeImage(html: string): string | null {
@@ -676,11 +784,19 @@ export async function GET(request: Request) {
         const title = oembed?.title?.trim() || null;
         const author = oembed?.author_name?.trim() || null;
         const imageUrl = oembed?.thumbnail_url?.trim() || fallbackThumb;
+        const ytKind = detectMediaKind({ url: parsed, platform, title, author });
+        const ytReportage = extractReportageProgram({
+            url: parsed,
+            title,
+            author,
+            kind: ytKind,
+        });
 
         return NextResponse.json({
             platform,
-            kind: detectMediaKind({ url: parsed, platform, title }),
-            title,
+            kind: ytKind,
+            program: ytReportage.program,
+            title: ytReportage.cleanedTitle,
             author,
             imageUrl,
             duration: ytMeta.duration,
@@ -751,7 +867,12 @@ export async function GET(request: Request) {
         }
 
         // On ne lit que le début de la page (<head> + JSON-LD éventuel)
-        const html = (await response.text()).slice(0, 260_000);
+        const fullHtml = await response.text();
+        const html = fullHtml.slice(0, 260_000);
+        const resolvedPlatform: MediaPlatform =
+            platform === "francetv"
+                ? detectFranceTvPartnerPlatform(fullHtml) ?? platform
+                : platform;
         const jsonLd = extractJsonLd(html);
         const ogSiteName = extractMetaContent(html, ["og:site_name"]);
         const rawTitle =
@@ -785,6 +906,7 @@ export async function GET(request: Request) {
             url: parsed,
             platform,
             title: rawTitle,
+            author,
             description: ogDescription,
             ogType,
             ldTypes: jsonLd.ldTypes,
@@ -848,11 +970,20 @@ export async function GET(request: Request) {
             releaseDate = await lookupYearInWikipedia(searchTitle, resolvedKind);
         }
 
+        const finalTitle = ogTitle ?? searchTitle;
+        const reportageInfo = extractReportageProgram({
+            url: parsed,
+            title: finalTitle,
+            author,
+            kind: resolvedKind,
+        });
+
         return NextResponse.json({
-            platform,
+            platform: resolvedPlatform,
             siteName: ogSiteName?.trim() || null,
             kind: resolvedKind,
-            title: ogTitle ?? searchTitle,
+            program: reportageInfo.program,
+            title: reportageInfo.cleanedTitle,
             author,
             imageUrl,
             duration,

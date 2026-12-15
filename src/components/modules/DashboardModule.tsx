@@ -860,7 +860,7 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({
                       onClick={() => onNavigate("culture")}
                       title={book.title}
                       aria-label={book.title}
-                      className="aspect-[2/3] rounded-lg overflow-hidden bg-slate-100 ring-1 ring-black/10 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all"
+                      className="aspect-[2/3] rounded-lg overflow-hidden bg-white ring-1 ring-black/10 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all"
                     >
                       {book.coverUrl ? (
                         // eslint-disable-next-line @next/next/no-img-element

@@ -22,6 +22,7 @@ import {
 import { aiPost } from "@/lib/aiClient";
 import { buildHealthPatch, getWithingsHeaders } from "@/lib/healthSync";
 import { HealthSyncPanel } from "@/components/HealthSyncPanel";
+import { TechniquesRegulPanel } from "@/components/TechniquesRegulPanel";
 import type { HealthData, UserProfile } from "@/types";
 
 interface SanteModuleProps {
@@ -949,6 +950,9 @@ export const SanteModule: React.FC<SanteModuleProps> = ({
           </div>
         );
       })()}
+
+      {/* Techniques de régulation : PBA (22 circuits) & EFT */}
+      <TechniquesRegulPanel />
 
       {/* Mood / Emotional State Regulator + DeepSeek Coach */}
       <div className="p-6 rounded-3xl bg-white border border-slate-200/70 shadow-sm space-y-4">
