@@ -314,7 +314,7 @@ export const TechniquesRegulPanel: React.FC = () => {
                 });
                 if (closest !== mobileStepIdx) setMobileStepIdx(closest);
               }}
-              className="flex gap-3 overflow-x-auto snap-x snap-mandatory scroll-smooth pb-2 px-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+              className="flex gap-3 overflow-x-auto snap-x snap-mandatory scroll-smooth py-3 px-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
             >
               {selectedCircuit.points.map((pt, idx) => (
                 <div
@@ -333,7 +333,7 @@ export const TechniquesRegulPanel: React.FC = () => {
                       handleSelectCircuit(prevCircuit.number);
                     }
                   }}
-                  className="w-[86%] shrink-0 snap-center p-4 rounded-3xl bg-slate-50 border border-slate-200/90 shadow-xs flex flex-col items-center text-center gap-3 select-none"
+                  className="w-[86%] shrink-0 snap-center p-4 rounded-3xl bg-slate-50 border border-slate-200/90 shadow-[0_8px_20px_-6px_rgba(15,23,42,0.12)] flex flex-col items-center text-center gap-3 select-none"
                 >
                   <PbaPointDiagram
                     title={pt.title}
@@ -380,7 +380,7 @@ export const TechniquesRegulPanel: React.FC = () => {
                     handleSelectCircuit(nextCircuit.number);
                   }
                 }}
-                className="w-[86%] shrink-0 snap-center p-5 rounded-3xl bg-emerald-50 border border-emerald-200 shadow-xs flex flex-col items-center justify-center text-center gap-3 select-none"
+                className="w-[86%] shrink-0 snap-center p-5 rounded-3xl bg-emerald-50 border border-emerald-200 shadow-[0_8px_20px_-6px_rgba(16,185,129,0.18)] flex flex-col items-center justify-center text-center gap-3 select-none"
               >
                 <Sparkles className="h-8 w-8 text-emerald-600" />
                 <div className="space-y-1">
@@ -500,8 +500,8 @@ export const TechniquesRegulPanel: React.FC = () => {
                       onClick={() => toggleStep(pt.step)}
                       className={`p-3 rounded-2xl border cursor-pointer select-none transition-all flex flex-col gap-2.5 ${
                         done
-                          ? "bg-emerald-50/70 border-emerald-200"
-                          : "bg-white border-slate-200/80 hover:border-indigo-300 shadow-xs"
+                          ? "bg-emerald-50/70 border-emerald-200 shadow-sm"
+                          : "bg-white border-slate-200/80 hover:border-indigo-300 shadow-[0_6px_16px_-6px_rgba(15,23,42,0.1)]"
                       }`}
                     >
                       <div className="w-full relative">

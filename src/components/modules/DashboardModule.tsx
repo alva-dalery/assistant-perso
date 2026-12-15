@@ -28,7 +28,22 @@ import {
   SportShoe,
   Shirt,
   Library,
+  Wallet,
+  BedDouble,
+  Plane,
+  Bus,
+  TrainFront,
+  Car,
+  Ship,
+  Smartphone,
+  ShieldCheck,
+  Compass,
+  Cigarette,
+  MoreVertical,
+  Hand,
 } from "lucide-react";
+import { PBA_CIRCUITS, PBA_ROUTINE_NUMBERS } from "@/lib/techniquesData";
+import { PbaPointDiagram } from "@/components/PbaPointDiagram";
 import type {
   BookItem,
   BrainDumpConfirmAction,
@@ -413,6 +428,223 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({
   const [newRemTime, setNewRemTime] = useState("10:00");
   const [newRemNote, setNewRemNote] = useState("");
 
+  // Budget Voyage Thaïlande : Dépenses du jour + ajout rapide
+  interface VoyageExpenseItem {
+    id: string;
+    label: string;
+    category: string;
+    amount: number;
+    currency: string;
+    startDate: string;
+    days: number;
+    includeInMonthly: boolean;
+  }
+  const [voyageExpenses, setVoyageExpenses] = useState<VoyageExpenseItem[]>([]);
+  const [voyageMonthlyBudget, setVoyageMonthlyBudget] = useState<number>(1500);
+  const [voyageLoaded, setVoyageLoaded] = useState(false);
+  const [showVoyageAdd, setShowVoyageAdd] = useState(false);
+  const [vLabel, setVLabel] = useState("");
+  const [vCat, setVCat] = useState("Restos & Courses");
+  const [vCatManual, setVCatManual] = useState(false);
+  const [vAmount, setVAmount] = useState("");
+  const [vCurrency, setVCurrency] = useState<"THB" | "EUR" | "XPF">("THB");
+  const [vDate, setVDate] = useState(() => todayDateString());
+  const [vDays, setVDays] = useState("1");
+  const [vSaving, setVSaving] = useState(false);
+
+  // Édition / Suppression / Swipe / Menu 3 points sur les dépenses du jour du Dashboard
+  const [vOpenMenuId, setVOpenMenuId] = useState<string | null>(null);
+  const [vSwipeOpenId, setVSwipeOpenId] = useState<string | null>(null);
+  const [vSwipeDrag, setVSwipeDrag] = useState<{ id: string; x: number } | null>(null);
+  const vTouchRef = React.useRef<{ id: string; x: number; y: number; base: number; lock: "h" | "v" | null } | null>(null);
+  const [vEditingId, setVEditingId] = useState<string | null>(null);
+  const [vEditLabel, setVEditLabel] = useState("");
+  const [vEditCat, setVEditCat] = useState("Restos & Courses");
+  const [vEditAmount, setVEditAmount] = useState("");
+  const [vEditCurrency, setVEditCurrency] = useState<"THB" | "EUR" | "XPF">("THB");
+  const [vEditDate, setVEditDate] = useState("");
+  const [vEditDays, setVEditDays] = useState("1");
+
+  useEffect(() => {
+    if (!vOpenMenuId) return;
+    const close = () => setVOpenMenuId(null);
+    document.addEventListener("click", close);
+    return () => document.removeEventListener("click", close);
+  }, [vOpenMenuId]);
+
+  const persistVoyageExpenses = async (next: VoyageExpenseItem[]) => {
+    setVoyageExpenses(next);
+    try {
+      window.localStorage.setItem("thailande-2026-budget-v3", JSON.stringify(next));
+      window.dispatchEvent(new Event("budget-updated"));
+    } catch {
+      // ignore
+    }
+    try {
+      await fetch("/api/voyage-budget", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ expenses: next, monthlyBudget: voyageMonthlyBudget }),
+      });
+    } catch {
+      // ignore
+    }
+  };
+
+  const startEditVoyageExpense = (item: VoyageExpenseItem) => {
+    setVOpenMenuId(null);
+    setVSwipeOpenId(null);
+    setVEditingId(item.id);
+    setVEditLabel(item.label);
+    setVEditCat(item.category);
+    setVEditAmount(String(item.amount));
+    setVEditCurrency(
+      item.currency === "EUR" ? "EUR" : item.currency === "XPF" ? "XPF" : "THB"
+    );
+    setVEditDate(item.startDate || todayDateString());
+    setVEditDays(String(Math.max(1, item.days || 1)));
+  };
+
+  const handleSaveVoyageEdit = async (id: string) => {
+    const num = parseFloat(vEditAmount.replace(",", "."));
+    const days = Math.max(1, parseInt(vEditDays, 10) || 1);
+    if (!vEditLabel.trim() || Number.isNaN(num) || num <= 0) return;
+    const next = voyageExpenses.map((it) =>
+      it.id === id
+        ? {
+            ...it,
+            label: vEditLabel.trim(),
+            category: vEditCat,
+            amount: num,
+            currency: vEditCurrency,
+            startDate: vEditDate || todayDateString(),
+            days,
+          }
+        : it
+    );
+    setVEditingId(null);
+    await persistVoyageExpenses(next);
+  };
+
+  const handleDeleteVoyageExpense = async (id: string) => {
+    setVOpenMenuId(null);
+    setVSwipeOpenId(null);
+    if (vEditingId === id) setVEditingId(null);
+    const next = voyageExpenses.filter((it) => it.id !== id);
+    await persistVoyageExpenses(next);
+  };
+
+  const loadVoyageBudget = useCallback(async () => {
+    try {
+      const res = await fetch("/api/voyage-budget", {
+        credentials: "same-origin",
+        cache: "no-store",
+      });
+      if (res.ok) {
+        const json = (await res.json()) as {
+          configured?: boolean;
+          data?: { expenses?: VoyageExpenseItem[]; monthlyBudget?: number } | null;
+        };
+        if (json.configured && json.data && Array.isArray(json.data.expenses)) {
+          setVoyageExpenses(json.data.expenses);
+          if (typeof json.data.monthlyBudget === "number") {
+            setVoyageMonthlyBudget(json.data.monthlyBudget);
+          }
+          setVoyageLoaded(true);
+          return;
+        }
+      }
+    } catch {
+      // fallback localStorage
+    }
+    try {
+      const rawExp = window.localStorage.getItem("thailande-2026-budget-v3");
+      if (rawExp) setVoyageExpenses(JSON.parse(rawExp) as VoyageExpenseItem[]);
+      const rawMonthly = window.localStorage.getItem("thailande-2026-monthly-budget-v2");
+      if (rawMonthly) setVoyageMonthlyBudget(parseFloat(rawMonthly) || 1500);
+    } catch {
+      // ignore
+    }
+    setVoyageLoaded(true);
+  }, []);
+
+  useEffect(() => {
+    loadVoyageBudget();
+    const onVis = () => {
+      if (document.visibilityState === "visible") loadVoyageBudget();
+    };
+    const onBudget = () => loadVoyageBudget();
+    document.addEventListener("visibilitychange", onVis);
+    window.addEventListener("budget-updated", onBudget);
+    return () => {
+      document.removeEventListener("visibilitychange", onVis);
+      window.removeEventListener("budget-updated", onBudget);
+    };
+  }, [loadVoyageBudget]);
+
+  const detectVoyageCategory = (text: string): string => {
+    const k = text.toLowerCase();
+    if (/massage|spa|foot|reflexo|bien[- ]?[eê]tre|soin|hammam|sauna/.test(k)) return "Massage & bien-être";
+    if (/coffee|caf[eé]|latte|matcha|espresso|cappuccino|starbucks|bubble\s?tea/.test(k)) return "Coffee Shop";
+    if (/v[eê]tement|fringue|habit|robe|pantalon|short|t-?shirt|chaussure|sandale|maillot|shopping|uniqlo|zara|crocs/.test(k)) return "Vêtements";
+    if (/hotel|hôtel|hostel|auberge|guesthouse|airbnb|chambre|nuit|bungalow|resort|condo|room/.test(k)) return "Hébergement";
+    if (/vol|avion|etihad|airasia|nok|vietjet|lion|flight|bangkok airways/.test(k)) return "Vol / Avion";
+    if (/train|srt|couchette|bts|mrt|métro|metro|skytrain/.test(k)) return "Train";
+    if (/bus|minivan|\bvan\b|nakhonchai|sombat/.test(k)) return "Bus / Minivan";
+    if (/grab|bolt|taxi|tuk-?tuk|scooter|moto/.test(k)) return "Taxi / Grab / Bolt";
+    if (/ferry|bateau|boat|lomprayah|speed\s?boat/.test(k)) return "Ferry / Bateau";
+    if (/visa|extension|assurance|chapka|heymondo|acs|safetywing|immigration|tm\.?7/.test(k)) return "Assurance / Visa";
+    if (/laverie|linge|lessive|laundry|machine/.test(k)) return "Laverie";
+    if (/esim|\bsim\b|saily|\bais\b|true|dtac|internet|forfait|t[ée]l[ée]phone/.test(k)) return "eSIM / Téléphone";
+    if (/temple|visite|excursion|plongée|kayak|parc|activité|musée/.test(k)) return "Activités";
+    return "Restos & Courses";
+  };
+
+  const handleAddVoyageExpense = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const num = parseFloat(vAmount.replace(",", "."));
+    const days = Math.max(1, parseInt(vDays, 10) || 1);
+    if (!vLabel.trim() || Number.isNaN(num) || num <= 0 || vSaving) return;
+    setVSaving(true);
+    const newItem: VoyageExpenseItem = {
+      id: `exp-${Date.now()}`,
+      label: vLabel.trim(),
+      category: vCat,
+      amount: num,
+      currency: vCurrency,
+      startDate: vDate || todayDateString(),
+      days,
+      includeInMonthly: true,
+    };
+    const next = [...voyageExpenses, newItem];
+    setVoyageExpenses(next);
+    try {
+      window.localStorage.setItem("thailande-2026-budget-v3", JSON.stringify(next));
+      window.dispatchEvent(new Event("budget-updated"));
+    } catch {
+      // ignore
+    }
+    try {
+      await fetch("/api/voyage-budget", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ expenses: next, monthlyBudget: voyageMonthlyBudget }),
+      });
+    } catch {
+      // ignore
+    } finally {
+      setVSaving(false);
+    }
+    setVLabel("");
+    setVAmount("");
+    setVDays("1");
+    setVCat("Restos & Courses");
+    setVCatManual(false);
+    setShowVoyageAdd(false);
+  };
+
   const refreshParcels = useCallback(() => setParcels(loadParcels()), []);
 
   const handleRefreshParcelHistory = async (parcel: SavedParcel) => {
@@ -593,6 +825,16 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({
     setShowReminderForm(false);
   };
 
+  const [activePbaNumber, setActivePbaNumber] = useState<number | null>(null);
+  const routinePbaCircuits = useMemo(
+    () => PBA_CIRCUITS.filter((c) => PBA_ROUTINE_NUMBERS.includes(c.number)),
+    []
+  );
+  const selectedDashPba = useMemo(
+    () => routinePbaCircuits.find((c) => c.number === activePbaNumber) ?? null,
+    [activePbaNumber, routinePbaCircuits]
+  );
+
   const mainRecipe = recipes[0];
   const urgentDispute = disputes.find((d) => d.status === "action_requise") || disputes[0];
   const nextProject = projects.find((p) => p.tasks.some((t) => !t.completed)) || projects[0];
@@ -695,10 +937,563 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({
           )}
         </div>
 
-        {/* SEPARATE MOOD CHECK-IN CARD + EN COURS DE LECTURE */}
-        {readingBooks.length > 0 && (
+        {/* DÉPENSES DU JOUR + EN COURS DE LECTURE */}
+        {(voyageLoaded || readingBooks.length > 0) && (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
-            <div className="p-5 rounded-[2rem] bg-white border border-slate-200/80 shadow-sm flex flex-col gap-3 lg:col-span-12">
+        {voyageLoaded && (() => {
+          const THB_RATE = 36.5;
+          const XPF_RATE = 119.33174;
+          const today = todayStr || todayDateString();
+          const dailyTargetEur = voyageMonthlyBudget / 30;
+          const dailyTargetThb = Math.round(dailyTargetEur * THB_RATE);
+
+          const toEur = (amt: number, cur: string) =>
+            cur === "EUR" ? amt : cur === "XPF" ? amt / XPF_RATE : amt / THB_RATE;
+
+          const addDays = (ymd: string, delta: number) => {
+            const [y, m, d] = ymd.split("-").map(Number);
+            return new Date(Date.UTC(y, m - 1, d + delta)).toISOString().slice(0, 10);
+          };
+
+          const styleForCategory = (cat: string) => {
+            switch (cat) {
+              case "Hébergement":
+                return { Icon: BedDouble, badge: "bg-emerald-50 text-emerald-700 ring-emerald-200", bar: "bg-emerald-600" };
+              case "Coffee Shop":
+                return { Icon: Cigarette, badge: "bg-emerald-50 text-emerald-700 ring-emerald-200", bar: "bg-emerald-600" };
+              case "Vol / Avion":
+                return { Icon: Plane, badge: "bg-sky-50 text-sky-700 ring-sky-200", bar: "bg-sky-500" };
+              case "Train":
+                return { Icon: TrainFront, badge: "bg-blue-50 text-blue-700 ring-blue-200", bar: "bg-blue-600" };
+              case "Ferry / Bateau":
+                return { Icon: Ship, badge: "bg-blue-50 text-blue-700 ring-blue-200", bar: "bg-blue-500" };
+              case "Bus / Minivan":
+              case "Laverie":
+                return { Icon: Bus, badge: "bg-cyan-50 text-cyan-700 ring-cyan-200", bar: "bg-cyan-500" };
+              case "Taxi / Grab / Bolt":
+                return { Icon: Car, badge: "bg-teal-50 text-teal-700 ring-teal-200", bar: "bg-teal-500" };
+              case "Restos & Courses":
+                return { Icon: Utensils, badge: "bg-amber-50 text-amber-700 ring-amber-200", bar: "bg-amber-500" };
+              case "Massage":
+              case "Massage & bien-être":
+                return { Icon: Sparkles, badge: "bg-purple-50 text-purple-700 ring-purple-200", bar: "bg-purple-500" };
+              case "Vêtements":
+                return { Icon: Shirt, badge: "bg-rose-50 text-rose-700 ring-rose-200", bar: "bg-rose-500" };
+              case "Activités":
+                return { Icon: Compass, badge: "bg-rose-50 text-rose-700 ring-rose-200", bar: "bg-rose-500" };
+              case "Assurance / Visa":
+                return { Icon: ShieldCheck, badge: "bg-indigo-50 text-indigo-700 ring-indigo-200", bar: "bg-indigo-500" };
+              case "eSIM / Téléphone":
+                return { Icon: Smartphone, badge: "bg-fuchsia-50 text-fuchsia-700 ring-fuchsia-200", bar: "bg-fuchsia-500" };
+              default:
+                return { Icon: Utensils, badge: "bg-amber-50 text-amber-700 ring-amber-200", bar: "bg-amber-500" };
+            }
+          };
+
+          const todaySegs: {
+            item: VoyageExpenseItem;
+            label: string;
+            color: string;
+            badge: string;
+            Icon: React.ComponentType<{ className?: string }>;
+            eur: number;
+          }[] = [];
+          let todaySpentEur = 0;
+          let prevSpentEur = 0;
+
+          for (const item of voyageExpenses) {
+            if (!item.includeInMonthly) continue;
+            const days = Math.max(1, item.days || 1);
+            const perDayEur = toEur(item.amount, item.currency) / days;
+            const start = item.startDate || "2026-12-09";
+            const end = addDays(start, days - 1);
+
+            if (today >= start && today <= end) {
+              todaySpentEur += perDayEur;
+              const st = styleForCategory(item.category);
+              todaySegs.push({
+                item,
+                label: item.label,
+                color: st.bar,
+                badge: st.badge,
+                Icon: st.Icon,
+                eur: perDayEur,
+              });
+            }
+            if (today > "2026-12-09") {
+              const prevLimit = addDays(today, -1);
+              if (start <= prevLimit && end >= "2026-12-09") {
+                const a = start < "2026-12-09" ? "2026-12-09" : start;
+                const b = end > prevLimit ? prevLimit : end;
+                const overlap = Math.floor((Date.parse(b) - Date.parse(a)) / 864e5) + 1;
+                if (overlap > 0) prevSpentEur += perDayEur * overlap;
+              }
+            }
+          }
+
+          const remEur = dailyTargetEur - todaySpentEur;
+          const remThb = Math.round(remEur * THB_RATE);
+          const over = todaySpentEur > dailyTargetEur;
+          const nbPrevDays =
+            today > "2026-12-09"
+              ? Math.floor((Date.parse(today) - Date.parse("2026-12-09")) / 864e5)
+              : 0;
+          const surplusThb = nbPrevDays > 0 ? Math.round((nbPrevDays * dailyTargetEur - prevSpentEur) * THB_RATE) : 0;
+          const fmtThb = (n: number) => {
+            const r = Math.round(n);
+            return `${r < 0 ? "-" : ""}${Math.abs(r).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ".")}`;
+          };
+
+          return (
+            <div className={`p-5 rounded-[2rem] bg-white border border-slate-200/80 shadow-sm space-y-3 ${readingBooks.length > 0 ? "lg:col-span-8" : "lg:col-span-12"}`}>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <Wallet className="h-4 w-4 text-[#0F4C45] shrink-0" />
+                  <h3 className="text-sm font-bold text-slate-900 font-jakarta truncate">
+                    Dépenses du jour
+                  </h3>
+                  <span
+                    className={`text-[11px] font-bold px-2 py-0.5 rounded-full shrink-0 ${
+                      surplusThb >= 0
+                        ? "bg-emerald-50 text-emerald-700"
+                        : "bg-rose-50 text-rose-700"
+                    }`}
+                    title="Surplus / déficit cumulé des jours précédents"
+                  >
+                    {surplusThb >= 0 ? "+" : ""}
+                    {fmtThb(surplusThb)} ฿
+                  </span>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setVDate(today);
+                      setShowVoyageAdd((v) => !v);
+                    }}
+                    className="inline-flex items-center gap-1 rounded-full bg-[#0F4C45] hover:bg-[#0B3833] text-white px-3 py-1.5 text-xs font-semibold transition-colors"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    <span>Ajouter une dépense</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onNavigate("voyage")}
+                    title="Ouvrir Voyage"
+                    aria-label="Ouvrir Voyage"
+                    className="h-8 w-8 rounded-full bg-slate-100 hover:bg-[#121316] text-slate-900 hover:text-white flex items-center justify-center transition-colors shrink-0"
+                  >
+                    <ArrowRight className="h-4 w-4 stroke-[2.75]" />
+                  </button>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-baseline gap-1.5 text-xs">
+                <span className={`text-lg font-extrabold ${over ? "text-rose-700" : "text-[#0F4C45]"}`}>
+                  {over ? `Dépassé de ${fmtThb(Math.abs(remThb))} ฿` : `Reste ${fmtThb(remThb)} ฿`}
+                </span>
+                <span className="text-slate-600 font-medium">/ {fmtThb(dailyTargetThb)} ฿</span>
+                <span className="text-slate-400">
+                  ({Math.abs(remEur).toFixed(2).replace(".", ",")} €)
+                </span>
+              </div>
+
+              <div className="flex h-2 w-full overflow-hidden rounded-full bg-slate-200">
+                {todaySegs.map((seg, i) => (
+                  <div
+                    key={i}
+                    className={`h-full transition-all duration-300 ${seg.color}`}
+                    style={{ width: `${Math.min(100, (seg.eur / Math.max(0.01, dailyTargetEur)) * 100)}%` }}
+                    title={`${seg.label}: ${Math.round(seg.eur * THB_RATE)} ฿`}
+                  />
+                ))}
+              </div>
+
+              {todaySegs.length > 0 && (
+                <div className="space-y-1.5 pt-1">
+                  {todaySegs.map((seg, i) => {
+                    const SegIcon = seg.Icon;
+                    const item = seg.item;
+                    if (vEditingId === item.id) {
+                      return (
+                        <div
+                          key={item.id}
+                          className="rounded-xl border border-[#0F4C45] bg-white p-2.5 text-xs space-y-2 shadow-sm"
+                        >
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                            <input
+                              type="text"
+                              value={vEditLabel}
+                              onChange={(e) => setVEditLabel(e.target.value)}
+                              className="sm:col-span-2 rounded-lg border border-slate-200 px-2.5 py-1 text-xs focus:border-[#0F4C45] focus:outline-none"
+                            />
+                            <select
+                              value={vEditCat}
+                              onChange={(e) => setVEditCat(e.target.value)}
+                              className="rounded-lg border border-slate-200 px-2 py-1 text-xs focus:border-[#0F4C45] focus:outline-none"
+                            >
+                              <option>Restos & Courses</option>
+                              <option>Coffee Shop</option>
+                              <option>Massage & bien-être</option>
+                              <option>Vêtements</option>
+                              <option>Laverie</option>
+                              <option>Hébergement</option>
+                              <option>Vol / Avion</option>
+                              <option>Train</option>
+                              <option>Bus / Minivan</option>
+                              <option>Taxi / Grab / Bolt</option>
+                              <option>Ferry / Bateau</option>
+                              <option>Assurance / Visa</option>
+                              <option>eSIM / Téléphone</option>
+                              <option>Activités</option>
+                            </select>
+                            <div className="flex items-center gap-1.5">
+                              <input
+                                type="number"
+                                step="0.01"
+                                min="0"
+                                value={vEditAmount}
+                                onChange={(e) => setVEditAmount(e.target.value)}
+                                className="flex-1 min-w-0 rounded-lg border border-slate-200 px-2 py-1 text-xs focus:border-[#0F4C45] focus:outline-none"
+                              />
+                              <div
+                                className="inline-grid grid-cols-3 shrink-0 rounded-full p-0.5"
+                                style={{ backgroundColor: "rgba(118,118,128,0.12)" }}
+                              >
+                                {(
+                                  [
+                                    ["THB", "฿"],
+                                    ["EUR", "€"],
+                                    ["XPF", "F"],
+                                  ] as const
+                                ).map(([code, sym]) => (
+                                  <button
+                                    key={code}
+                                    type="button"
+                                    onClick={() => setVEditCurrency(code)}
+                                    className={`rounded-full px-2 py-0.5 text-[11px] transition ${
+                                      vEditCurrency === code
+                                        ? "bg-white font-semibold text-slate-900 shadow-sm"
+                                        : "font-medium text-slate-700"
+                                    }`}
+                                  >
+                                    {sym}
+                                  </button>
+                                ))}
+                              </div>
+                            </div>
+                            <input
+                              type="date"
+                              value={vEditDate}
+                              onChange={(e) => setVEditDate(e.target.value)}
+                              className="rounded-lg border border-slate-200 px-2 py-1 text-xs"
+                            />
+                            <div className="flex items-center gap-1.5">
+                              <input
+                                type="number"
+                                min="1"
+                                max="180"
+                                value={vEditDays}
+                                onChange={(e) => setVEditDays(e.target.value)}
+                                className="w-14 rounded-lg border border-slate-200 px-2 py-1 text-xs"
+                              />
+                              <span className="text-[11px] text-slate-500">j</span>
+                              <div className="ml-auto flex gap-1">
+                                <button
+                                  type="button"
+                                  onClick={() => handleSaveVoyageEdit(item.id)}
+                                  className="rounded-lg bg-[#0F4C45] px-2.5 py-1 text-white hover:bg-[#0B3833]"
+                                  title="Enregistrer"
+                                >
+                                  <Check className="h-3.5 w-3.5" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setVEditingId(null)}
+                                  className="rounded-lg bg-slate-200 px-2 py-1 text-slate-700 hover:bg-slate-300"
+                                  title="Annuler"
+                                >
+                                  <X className="h-3.5 w-3.5" />
+                                </button>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    }
+
+                    const isMenuOpen = vOpenMenuId === item.id;
+                    const isSwipeOpen = vSwipeOpenId === item.id;
+                    const dragX = vSwipeDrag?.id === item.id ? vSwipeDrag.x : null;
+                    const tx = dragX !== null ? dragX : isSwipeOpen ? -88 : 0;
+
+                    return (
+                      <div
+                        key={`${item.id}-${i}`}
+                        className="relative rounded-xl"
+                        style={{
+                          overflow: isMenuOpen ? "visible" : "hidden",
+                          zIndex: isMenuOpen ? 50 : 1,
+                        }}
+                      >
+                        {!isMenuOpen && (dragX !== null || isSwipeOpen) && (
+                          <div
+                            className="absolute right-0 top-0 bottom-0 flex items-stretch"
+                            style={{ width: "88px" }}
+                          >
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                startEditVoyageExpense(item);
+                              }}
+                              className="flex-1 flex items-center justify-center bg-[#0F4C45] text-white"
+                              title="Modifier"
+                            >
+                              <Edit3 className="h-4 w-4" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleDeleteVoyageExpense(item.id);
+                              }}
+                              className="flex-1 flex items-center justify-center bg-rose-600 text-white"
+                              title="Supprimer"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </button>
+                          </div>
+                        )}
+                        <div
+                          onTouchStart={(e) => {
+                            const t = e.touches[0];
+                            vTouchRef.current = {
+                              id: item.id,
+                              x: t.clientX,
+                              y: t.clientY,
+                              base: isSwipeOpen ? -88 : 0,
+                              lock: null,
+                            };
+                          }}
+                          onTouchMove={(e) => {
+                            const ref = vTouchRef.current;
+                            if (!ref || ref.id !== item.id) return;
+                            const t = e.touches[0];
+                            const ax = t.clientX - ref.x;
+                            const ay = t.clientY - ref.y;
+                            if (ref.lock === null && (Math.abs(ax) > 6 || Math.abs(ay) > 6)) {
+                              ref.lock = Math.abs(ax) > Math.abs(ay) ? "h" : "v";
+                            }
+                            if (ref.lock === "h") {
+                              setVSwipeDrag({
+                                id: item.id,
+                                x: Math.max(-88, Math.min(0, ref.base + ax)),
+                              });
+                            }
+                          }}
+                          onTouchEnd={() => {
+                            const ref = vTouchRef.current;
+                            if (ref && ref.id === item.id && ref.lock === "h" && vSwipeDrag?.id === item.id) {
+                              setVSwipeOpenId(vSwipeDrag.x < -36 ? item.id : null);
+                            }
+                            vTouchRef.current = null;
+                            setVSwipeDrag(null);
+                          }}
+                          onClick={() => {
+                            if (isSwipeOpen) setVSwipeOpenId(null);
+                          }}
+                          style={{
+                            position: "relative",
+                            transform: `translateX(${tx}px)`,
+                            transition: dragX !== null ? "none" : "transform 180ms ease-out",
+                            touchAction: "pan-y",
+                          }}
+                          className="flex items-center justify-between gap-2 rounded-xl bg-white px-2.5 py-1.5 text-xs shadow-sm"
+                        >
+                          <span className="flex min-w-0 items-center gap-1.5">
+                            <span
+                              className={`inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md ring-1 ${seg.badge}`}
+                            >
+                              <SegIcon className="h-3 w-3" />
+                            </span>
+                            <span className="truncate font-medium text-stone-800">{seg.label}</span>
+                          </span>
+                          <span className="flex shrink-0 items-center gap-1">
+                            <span className="font-semibold text-stone-900">
+                              {fmtThb(seg.eur * THB_RATE)} ฿{" "}
+                              <span className="font-normal text-[10px] text-stone-400">
+                                ({seg.eur.toFixed(2).replace(".", ",")} €)
+                              </span>
+                            </span>
+                            <div
+                              className="relative hidden shrink-0 sm:block"
+                              onClick={(e) => e.stopPropagation()}
+                            >
+                              <button
+                                type="button"
+                                onClick={() => setVOpenMenuId(isMenuOpen ? null : item.id)}
+                                className="rounded-lg p-1 text-stone-400 hover:bg-stone-100 hover:text-stone-700"
+                                title="Actions"
+                              >
+                                <MoreVertical className="h-3.5 w-3.5" />
+                              </button>
+                              {isMenuOpen && (
+                                <div
+                                  className="rounded-xl border border-stone-200 bg-white p-1 shadow-md"
+                                  style={{
+                                    position: "absolute",
+                                    right: 0,
+                                    top: "100%",
+                                    marginTop: "4px",
+                                    width: "8.5rem",
+                                    zIndex: 60,
+                                  }}
+                                >
+                                  <button
+                                    type="button"
+                                    onClick={() => startEditVoyageExpense(item)}
+                                    className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs font-medium text-stone-700 hover:bg-stone-100"
+                                  >
+                                    <Edit3 className="h-3.5 w-3.5 text-[#0F4C45]" />
+                                    <span>Modifier</span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleDeleteVoyageExpense(item.id)}
+                                    className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs font-medium text-rose-600 hover:bg-rose-50"
+                                  >
+                                    <Trash2 className="h-3.5 w-3.5" />
+                                    <span>Supprimer</span>
+                                  </button>
+                                </div>
+                              )}
+                            </div>
+                          </span>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+
+              {showVoyageAdd && (
+                <form
+                  onSubmit={handleAddVoyageExpense}
+                  className="pt-2 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs"
+                >
+                  <input
+                    type="text"
+                    required
+                    value={vLabel}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setVLabel(val);
+                      if (!vCatManual) setVCat(detectVoyageCategory(val));
+                    }}
+                    placeholder="Dépense (ex: Pad Thai, Massage, Grab...)"
+                    className="sm:col-span-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs focus:bg-white focus:border-[#0F4C45] focus:outline-none"
+                  />
+                  <select
+                    value={vCat}
+                    onChange={(e) => {
+                      setVCat(e.target.value);
+                      setVCatManual(true);
+                    }}
+                    className="sm:col-span-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs focus:bg-white focus:border-[#0F4C45] focus:outline-none"
+                  >
+                    <option>Restos & Courses</option>
+                    <option>Coffee Shop</option>
+                    <option>Massage & bien-être</option>
+                    <option>Vêtements</option>
+                    <option>Laverie</option>
+                    <option>Hébergement</option>
+                    <option>Vol / Avion</option>
+                    <option>Train</option>
+                    <option>Bus / Minivan</option>
+                    <option>Taxi / Grab / Bolt</option>
+                    <option>Ferry / Bateau</option>
+                    <option>Assurance / Visa</option>
+                    <option>eSIM / Téléphone</option>
+                    <option>Activités</option>
+                  </select>
+                  <div className="sm:col-span-2 flex items-center gap-2">
+                    <input
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      required
+                      value={vAmount}
+                      onChange={(e) => setVAmount(e.target.value)}
+                      placeholder="Montant"
+                      className="flex-1 min-w-0 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs focus:bg-white focus:border-[#0F4C45] focus:outline-none"
+                    />
+                    <div
+                      className="inline-grid grid-cols-3 shrink-0 rounded-full p-0.5"
+                      style={{ backgroundColor: "rgba(118,118,128,0.12)" }}
+                    >
+                      {(
+                        [
+                          ["THB", "฿"],
+                          ["EUR", "€"],
+                          ["XPF", "F"],
+                        ] as const
+                      ).map(([code, sym]) => (
+                        <button
+                          key={code}
+                          type="button"
+                          onClick={() => setVCurrency(code)}
+                          className={`rounded-full px-3 py-1 text-xs transition ${
+                            vCurrency === code
+                              ? "bg-white font-semibold text-slate-900 shadow-sm"
+                              : "font-medium text-slate-700 hover:text-slate-900"
+                          }`}
+                        >
+                          {sym}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <input
+                    type="date"
+                    value={vDate}
+                    onChange={(e) => setVDate(e.target.value)}
+                    className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs focus:bg-white focus:border-[#0F4C45] focus:outline-none"
+                  />
+                  <input
+                    type="number"
+                    min="1"
+                    max="180"
+                    value={vDays}
+                    onChange={(e) => setVDays(e.target.value)}
+                    placeholder="Nb jours"
+                    className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs focus:bg-white focus:border-[#0F4C45] focus:outline-none"
+                  />
+                  <div className="sm:col-span-2 flex justify-end gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setShowVoyageAdd(false)}
+                      className="rounded-xl bg-slate-100 hover:bg-slate-200 px-3 py-2 text-xs font-medium text-slate-700"
+                    >
+                      Annuler
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={vSaving}
+                      className="rounded-xl bg-[#0F4C45] hover:bg-[#0B3833] px-4 py-2 text-xs font-semibold text-white disabled:opacity-50"
+                    >
+                      {vSaving ? "Enregistrement..." : "+ Ajouter la dépense"}
+                    </button>
+                  </div>
+                </form>
+              )}
+            </div>
+          );
+        })()}
+
+        {/* EN COURS DE LECTURE */}
+        {readingBooks.length > 0 && (
+          <div className={`p-5 rounded-[2rem] bg-white border border-slate-200/80 shadow-sm flex flex-col gap-3 ${voyageLoaded ? "lg:col-span-4" : "lg:col-span-12"}`}>
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2 min-w-0">
                     <Library className="h-4 w-4 text-indigo-600 shrink-0" />
@@ -746,8 +1541,88 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({
                   ))}
                 </div>
               </div>
+        )}
           </div>
         )}
+
+        {/* ROUTINE PBA RAPIDE SUR LE DASHBOARD */}
+        <div className="p-4 sm:p-5 rounded-[2rem] bg-white border border-slate-200/80 shadow-sm space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-xs font-bold text-slate-700 uppercase tracking-wider">
+              <Hand className="h-4 w-4 text-rose-500" />
+              <span>★ Routine PBA</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => onNavigate("sante")}
+              className="text-[11px] font-bold text-indigo-600 hover:text-indigo-800"
+            >
+              Tous les circuits →
+            </button>
+          </div>
+
+          <div className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            {routinePbaCircuits.map((c) => {
+              const active = c.number === activePbaNumber;
+              return (
+                <button
+                  key={c.number}
+                  type="button"
+                  onClick={() => setActivePbaNumber(active ? null : c.number)}
+                  className={`px-3 py-1.5 rounded-2xl text-xs font-bold border shrink-0 transition-all flex items-center gap-1.5 ${
+                    active
+                      ? "bg-indigo-600 text-white border-indigo-600 shadow-xs"
+                      : "bg-slate-50 text-slate-800 border-slate-200 hover:bg-slate-100"
+                  }`}
+                >
+                  <span className="font-mono opacity-80">#{c.number}</span>
+                  <span>{c.title.split("—")[0].split("-")[0].trim()}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          {selectedDashPba && (
+            <div className="pt-2 border-t border-slate-100 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs font-extrabold text-slate-900">
+                  Circuit {selectedDashPba.number} · {selectedDashPba.title}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setActivePbaNumber(null)}
+                  className="text-[11px] font-semibold text-slate-400 hover:text-slate-700 shrink-0"
+                >
+                  Fermer
+                </button>
+              </div>
+              <div className="flex gap-3 overflow-x-auto snap-x snap-mandatory scroll-smooth py-2 px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                {selectedDashPba.points.map((pt) => (
+                  <div
+                    key={pt.step}
+                    className="w-[72%] sm:w-[210px] shrink-0 snap-center p-3 rounded-2xl bg-slate-50 border border-slate-200/90 shadow-[0_6px_16px_-6px_rgba(15,23,42,0.12)] flex flex-col items-center text-center gap-2"
+                  >
+                    <PbaPointDiagram
+                      title={pt.title}
+                      side={pt.side}
+                      detail={pt.detail}
+                      size="card"
+                    />
+                    <div className="space-y-0.5">
+                      <span className="text-[10px] font-mono font-extrabold text-indigo-600 block">
+                        Point {pt.step}/5 {pt.side ? `· ${pt.side}` : ""}
+                      </span>
+                      <p className="text-xs font-bold text-slate-900 leading-tight">{pt.title}</p>
+                      {pt.detail && (
+                        <p className="text-[10px] text-slate-600 leading-snug">{pt.detail}</p>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
 
         {/* 3 CARTES GRAPHIQUES WITHINGS : SOMMEIL, PAS DU JOUR, ACTIVITÉS */}
         {(() => {
