@@ -45,12 +45,20 @@ export const TechniquesRegulPanel: React.FC = () => {
   const [selectedNumber, setSelectedNumber] = useState<number>(10); // Circuit 10 en premier par défaut
   const [checkedSteps, setCheckedSteps] = useState<number[]>([]);
   const [showRules, setShowRules] = useState(false);
-  // Mode guidé mobile (Proposition A + swipe tactile)
+  // Mode guidé mobile (carrousel de cartes natif snap-x)
   const [mobileStepIdx, setMobileStepIdx] = useState(0);
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
-  const [mobileFinished, setMobileFinished] = useState(false);
-  const [swipeOffset, setSwipeOffset] = useState(0);
-  const touchStartRef = useRef<{ x: number; y: number } | null>(null);
+  const carouselRef = useRef<HTMLDivElement | null>(null);
+
+  const scrollToMobileCard = (idx: number) => {
+    setMobileStepIdx(idx);
+    const el = carouselRef.current;
+    if (!el) return;
+    const child = el.children[idx] as HTMLElement | undefined;
+    if (child) {
+      child.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
+    }
+  };
 
   // EFT state
   const [eftIssue, setEftIssue] = useState("");
@@ -78,8 +86,10 @@ export const TechniquesRegulPanel: React.FC = () => {
     setSelectedNumber(num);
     setCheckedSteps([]);
     setMobileStepIdx(0);
-    setMobileFinished(false);
     setMobileDrawerOpen(false);
+    if (carouselRef.current) {
+      carouselRef.current.scrollTo({ left: 0, behavior: "auto" });
+    }
   };
 
   const toggleStep = (step: number) => {
@@ -261,13 +271,10 @@ export const TechniquesRegulPanel: React.FC = () => {
                 <button
                   key={pt.step}
                   type="button"
-                  onClick={() => {
-                    setMobileFinished(false);
-                    setMobileStepIdx(idx);
-                  }}
+                  onClick={() => scrollToMobileCard(idx)}
                   aria-label={`Aller au point ${pt.step}`}
                   className={`h-2 flex-1 rounded-full transition-all ${
-                    mobileFinished || idx < mobileStepIdx
+                    mobileStepIdx >= selectedCircuit.points.length || idx < mobileStepIdx
                       ? "bg-emerald-500"
                       : idx === mobileStepIdx
                         ? "bg-indigo-600"
@@ -277,25 +284,80 @@ export const TechniquesRegulPanel: React.FC = () => {
               ))}
             </div>
 
-            {mobileFinished ? (
-              <div className="p-5 rounded-3xl bg-emerald-50 border border-emerald-200 text-center space-y-3">
-                <Sparkles className="h-7 w-7 text-emerald-600 mx-auto" />
+            {/* Carrousel horizontal de vraies cartes (snap-x) */}
+            <div
+              ref={carouselRef}
+              onScroll={() => {
+                const el = carouselRef.current;
+                if (!el) return;
+                const center = el.scrollLeft + el.clientWidth / 2;
+                let closest = 0;
+                let bestDist = Infinity;
+                Array.from(el.children).forEach((child, idx) => {
+                  const htmlChild = child as HTMLElement;
+                  const childCenter = htmlChild.offsetLeft + htmlChild.offsetWidth / 2;
+                  const dist = Math.abs(childCenter - center);
+                  if (dist < bestDist) {
+                    bestDist = dist;
+                    closest = idx;
+                  }
+                });
+                if (closest !== mobileStepIdx) setMobileStepIdx(closest);
+              }}
+              className="flex gap-3 overflow-x-auto snap-x snap-mandatory scroll-smooth pb-2 px-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            >
+              {selectedCircuit.points.map((pt) => (
+                <div
+                  key={pt.step}
+                  className="w-[86%] shrink-0 snap-center p-4 rounded-3xl bg-slate-50 border border-slate-200/90 shadow-xs flex flex-col items-center text-center gap-3 select-none"
+                >
+                  <PbaPointDiagram
+                    title={pt.title}
+                    side={pt.side}
+                    detail={pt.detail}
+                    size="lg"
+                  />
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-center gap-2 flex-wrap">
+                      <span className="text-xs font-mono font-extrabold text-indigo-600">
+                        Point {pt.step} / 5
+                      </span>
+                      {pt.side && (
+                        <span
+                          className={`text-[10px] font-extrabold px-2 py-0.5 rounded-md border ${
+                            SIDE_BADGE[pt.side]
+                          }`}
+                        >
+                          {pt.side}
+                        </span>
+                      )}
+                    </div>
+                    <h5 className="text-sm font-extrabold text-slate-900">{pt.title}</h5>
+                    {pt.detail && (
+                      <p className="text-xs text-slate-600 leading-relaxed max-w-xs mx-auto">
+                        {pt.detail}
+                      </p>
+                    )}
+                  </div>
+                </div>
+              ))}
+
+              {/* 6e carte : Fin de circuit */}
+              <div className="w-[86%] shrink-0 snap-center p-5 rounded-3xl bg-emerald-50 border border-emerald-200 shadow-xs flex flex-col items-center justify-center text-center gap-3">
+                <Sparkles className="h-8 w-8 text-emerald-600" />
                 <div className="space-y-1">
                   <h5 className="text-sm font-extrabold text-emerald-950">
                     Circuit {selectedCircuit.number} terminé !
                   </h5>
-                  <p className="text-xs text-emerald-800">
+                  <p className="text-xs text-emerald-800 max-w-xs">
                     Prenez une grande respiration
                     {selectedCircuit.ecranNeutre ? " en visualisant l'écran neutre." : "."}
                   </p>
                 </div>
-                <div className="flex gap-2 pt-1">
+                <div className="flex gap-2 w-full pt-2">
                   <button
                     type="button"
-                    onClick={() => {
-                      setMobileFinished(false);
-                      setMobileStepIdx(0);
-                    }}
+                    onClick={() => scrollToMobileCard(0)}
                     className="flex-1 py-3 rounded-2xl bg-white border border-emerald-300 text-emerald-900 text-xs font-bold"
                   >
                     Refaire
@@ -309,112 +371,7 @@ export const TechniquesRegulPanel: React.FC = () => {
                   </button>
                 </div>
               </div>
-            ) : (
-              (() => {
-                const pt = selectedCircuit.points[mobileStepIdx] ?? selectedCircuit.points[0];
-                const goNext = () => {
-                  if (mobileStepIdx < selectedCircuit.points.length - 1) {
-                    setMobileStepIdx((i) => i + 1);
-                  } else {
-                    setMobileFinished(true);
-                  }
-                };
-                const goPrev = () => {
-                  setMobileStepIdx((i) => Math.max(0, i - 1));
-                };
-
-                return (
-                  <div className="space-y-3 overflow-hidden">
-                    <div
-                      onTouchStart={(e) => {
-                        const t = e.touches[0];
-                        if (t) touchStartRef.current = { x: t.clientX, y: t.clientY };
-                      }}
-                      onTouchMove={(e) => {
-                        if (!touchStartRef.current) return;
-                        const t = e.touches[0];
-                        if (!t) return;
-                        const dx = t.clientX - touchStartRef.current.x;
-                        const dy = t.clientY - touchStartRef.current.y;
-                        if (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 8) {
-                          setSwipeOffset(Math.max(-90, Math.min(90, dx)));
-                        }
-                      }}
-                      onTouchEnd={() => {
-                        if (swipeOffset < -45) {
-                          goNext();
-                        } else if (swipeOffset > 45 && mobileStepIdx > 0) {
-                          goPrev();
-                        }
-                        touchStartRef.current = null;
-                        setSwipeOffset(0);
-                      }}
-                      onTouchCancel={() => {
-                        touchStartRef.current = null;
-                        setSwipeOffset(0);
-                      }}
-                      style={{
-                        transform: `translateX(${swipeOffset}px)`,
-                        transition: swipeOffset === 0 ? "transform 180ms ease-out" : "none",
-                      }}
-                      className="p-4 rounded-3xl bg-slate-50 border border-slate-200/90 flex flex-col items-center text-center gap-3 touch-pan-y select-none"
-                    >
-                      <PbaPointDiagram
-                        title={pt.title}
-                        side={pt.side}
-                        detail={pt.detail}
-                        size="lg"
-                      />
-                      <div className="space-y-1">
-                        <div className="flex items-center justify-center gap-2 flex-wrap">
-                          <span className="text-xs font-mono font-extrabold text-indigo-600">
-                            Point {pt.step} / 5
-                          </span>
-                          {pt.side && (
-                            <span
-                              className={`text-[10px] font-extrabold px-2 py-0.5 rounded-md border ${
-                                SIDE_BADGE[pt.side]
-                              }`}
-                            >
-                              {pt.side}
-                            </span>
-                          )}
-                        </div>
-                        <h5 className="text-sm font-extrabold text-slate-900">{pt.title}</h5>
-                        {pt.detail && (
-                          <p className="text-xs text-slate-600 leading-relaxed max-w-xs mx-auto">
-                            {pt.detail}
-                          </p>
-                        )}
-                      </div>
-                      <span className="text-[10px] font-semibold text-slate-400">
-                        ← Glissez pour changer de point →
-                      </span>
-                    </div>
-
-                    <div className="flex items-center gap-2">
-                      <button
-                        type="button"
-                        disabled={mobileStepIdx === 0}
-                        onClick={goPrev}
-                        className="px-4 py-3.5 rounded-2xl border border-slate-200 bg-white text-xs font-bold text-slate-700 disabled:opacity-40"
-                      >
-                        ← Préc.
-                      </button>
-                      <button
-                        type="button"
-                        onClick={goNext}
-                        className="flex-1 py-3.5 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-extrabold shadow-sm"
-                      >
-                        {mobileStepIdx < selectedCircuit.points.length - 1
-                          ? `Point suivant (${mobileStepIdx + 2}/5) →`
-                          : "Terminer le circuit ✓"}
-                      </button>
-                    </div>
-                  </div>
-                );
-              })()
-            )}
+            </div>
           </div>
 
           {/* VUE DESKTOP : Grille liste des circuits + fiche détaillée */}
