@@ -45,8 +45,9 @@ export const TechniquesRegulPanel: React.FC = () => {
   const [selectedNumber, setSelectedNumber] = useState<number>(10); // Circuit 10 en premier par défaut
   const [checkedSteps, setCheckedSteps] = useState<number[]>([]);
   const [showRules, setShowRules] = useState(false);
-  // Mode guidé mobile (carrousel de cartes natif snap-x)
+  // Mode guidé mobile (carrousel de cartes natif snap-x, 3 passages par circuit)
   const [mobileStepIdx, setMobileStepIdx] = useState(0);
+  const [mobileRound, setMobileRound] = useState<1 | 2 | 3>(1);
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const carouselRef = useRef<HTMLDivElement | null>(null);
   const edgeCardTouchXRef = useRef<number | null>(null);
@@ -87,6 +88,7 @@ export const TechniquesRegulPanel: React.FC = () => {
     setSelectedNumber(num);
     setCheckedSteps([]);
     setMobileStepIdx(0);
+    setMobileRound(1);
     setMobileDrawerOpen(false);
     if (carouselRef.current) {
       carouselRef.current.scrollTo({ left: 0, behavior: "auto" });
@@ -275,23 +277,42 @@ export const TechniquesRegulPanel: React.FC = () => {
               </div>
             )}
 
-            {/* Barre de progression 1 -> 5 */}
-            <div className="flex items-center gap-1.5 px-1">
-              {selectedCircuit.points.map((pt, idx) => (
-                <button
-                  key={pt.step}
-                  type="button"
-                  onClick={() => scrollToMobileCard(idx)}
-                  aria-label={`Aller au point ${pt.step}`}
-                  className={`h-2 flex-1 rounded-full transition-all ${
-                    mobileStepIdx >= selectedCircuit.points.length || idx < mobileStepIdx
-                      ? "bg-emerald-500"
-                      : idx === mobileStepIdx
-                        ? "bg-indigo-600"
-                        : "bg-slate-200"
-                  }`}
-                />
-              ))}
+            {/* Barre de progression 1 -> 5 + compteur Passage 1/3 */}
+            <div className="space-y-1.5 px-1">
+              <div className="flex items-center justify-between text-[11px] font-bold">
+                <span className="text-indigo-700 font-mono">Passage {mobileRound} / 3</span>
+                <div className="flex items-center gap-1">
+                  {[1, 2, 3].map((r) => (
+                    <span
+                      key={r}
+                      className={`h-2 w-5 rounded-full transition-all ${
+                        r < mobileRound
+                          ? "bg-emerald-500"
+                          : r === mobileRound
+                            ? "bg-indigo-600"
+                            : "bg-slate-200"
+                      }`}
+                    />
+                  ))}
+                </div>
+              </div>
+              <div className="flex items-center gap-1.5">
+                {selectedCircuit.points.map((pt, idx) => (
+                  <button
+                    key={pt.step}
+                    type="button"
+                    onClick={() => scrollToMobileCard(idx)}
+                    aria-label={`Aller au point ${pt.step}`}
+                    className={`h-2 flex-1 rounded-full transition-all ${
+                      mobileStepIdx >= selectedCircuit.points.length || idx < mobileStepIdx
+                        ? "bg-emerald-500"
+                        : idx === mobileStepIdx
+                          ? "bg-indigo-600"
+                          : "bg-slate-200"
+                    }`}
+                  />
+                ))}
+              </div>
             </div>
 
             {/* Carrousel horizontal de vraies cartes (snap-x) */}
@@ -330,7 +351,12 @@ export const TechniquesRegulPanel: React.FC = () => {
                     edgeCardTouchXRef.current = null;
                     const t = e.changedTouches[0];
                     if (startX !== null && t && t.clientX - startX > 40) {
-                      handleSelectCircuit(prevCircuit.number);
+                      if (mobileRound > 1) {
+                        setMobileRound((r) => (r - 1) as 1 | 2 | 3);
+                        scrollToMobileCard(0);
+                      } else {
+                        handleSelectCircuit(prevCircuit.number);
+                      }
                     }
                   }}
                   className="w-[86%] shrink-0 snap-center p-4 rounded-3xl bg-slate-50 border border-slate-200/90 shadow-[0_8px_20px_-6px_rgba(15,23,42,0.12)] flex flex-col items-center text-center gap-3 select-none"
@@ -366,7 +392,7 @@ export const TechniquesRegulPanel: React.FC = () => {
                 </div>
               ))}
 
-              {/* 6e carte : Fin de circuit (swipe gauche -> circuit suivant, sans bouton) */}
+              {/* 6e carte : Fin de passage (1/3, 2/3) ou Fin de circuit (3/3) */}
               <div
                 onTouchStart={(e) => {
                   const t = e.touches[0];
@@ -377,24 +403,50 @@ export const TechniquesRegulPanel: React.FC = () => {
                   edgeCardTouchXRef.current = null;
                   const t = e.changedTouches[0];
                   if (startX !== null && t && t.clientX - startX < -40) {
-                    handleSelectCircuit(nextCircuit.number);
+                    if (mobileRound < 3) {
+                      setMobileRound((r) => (r + 1) as 1 | 2 | 3);
+                      if (carouselRef.current) {
+                        carouselRef.current.scrollTo({ left: 0, behavior: "auto" });
+                      }
+                      setMobileStepIdx(0);
+                    } else {
+                      handleSelectCircuit(nextCircuit.number);
+                    }
                   }
                 }}
                 className="w-[86%] shrink-0 snap-center p-5 rounded-3xl bg-emerald-50 border border-emerald-200 shadow-[0_8px_20px_-6px_rgba(16,185,129,0.18)] flex flex-col items-center justify-center text-center gap-3 select-none"
               >
                 <Sparkles className="h-8 w-8 text-emerald-600" />
-                <div className="space-y-1">
-                  <h5 className="text-sm font-extrabold text-emerald-950">
-                    Circuit {selectedCircuit.number} terminé !
-                  </h5>
-                  <p className="text-xs text-emerald-800 max-w-xs">
-                    Prenez une grande respiration
-                    {selectedCircuit.ecranNeutre ? " en visualisant l'écran neutre." : "."}
-                  </p>
-                </div>
-                <p className="text-[11px] font-bold text-emerald-700 pt-1">
-                  ← Glissez à gauche pour le circuit {nextCircuit.number}
-                </p>
+                {mobileRound < 3 ? (
+                  <>
+                    <div className="space-y-1">
+                      <h5 className="text-sm font-extrabold text-emerald-950">
+                        Passage {mobileRound} / 3 terminé !
+                      </h5>
+                      <p className="text-xs text-emerald-800 max-w-xs">
+                        Chaque circuit se fait 3 fois de suite.
+                      </p>
+                    </div>
+                    <p className="text-[11px] font-bold text-emerald-700 pt-1">
+                      ← Glissez à gauche pour le passage {mobileRound + 1} / 3
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    <div className="space-y-1">
+                      <h5 className="text-sm font-extrabold text-emerald-950">
+                        Circuit {selectedCircuit.number} terminé (3/3) !
+                      </h5>
+                      <p className="text-xs text-emerald-800 max-w-xs">
+                        Prenez une grande respiration
+                        {selectedCircuit.ecranNeutre ? " en visualisant l'écran neutre." : "."}
+                      </p>
+                    </div>
+                    <p className="text-[11px] font-bold text-emerald-700 pt-1">
+                      ← Glissez à gauche pour le circuit {nextCircuit.number}
+                    </p>
+                  </>
+                )}
               </div>
             </div>
           </div>

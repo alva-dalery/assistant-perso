@@ -827,6 +827,7 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({
 
   const [activePbaNumber, setActivePbaNumber] = useState<number | null>(null);
   const [dashPbaStepIdx, setDashPbaStepIdx] = useState(0);
+  const [dashPbaRound, setDashPbaRound] = useState<1 | 2 | 3>(1);
   const dashCarouselRef = useRef<HTMLDivElement | null>(null);
   const dashEdgeTouchXRef = useRef<number | null>(null);
   const routinePbaCircuits = useMemo(
@@ -849,6 +850,7 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({
   const selectDashPba = (num: number | null) => {
     setActivePbaNumber(num);
     setDashPbaStepIdx(0);
+    setDashPbaRound(1);
     if (dashCarouselRef.current) {
       dashCarouselRef.current.scrollTo({ left: 0, behavior: "auto" });
     }
@@ -1626,23 +1628,42 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({
                 </button>
               </div>
 
-              {/* Jauge de progression 1 -> 5 */}
-              <div className="flex items-center gap-1.5 px-1">
-                {selectedDashPba.points.map((pt, idx) => (
-                  <button
-                    key={pt.step}
-                    type="button"
-                    onClick={() => scrollToDashCard(idx)}
-                    aria-label={`Aller au point ${pt.step}`}
-                    className={`h-2 flex-1 rounded-full transition-all ${
-                      dashPbaStepIdx >= selectedDashPba.points.length || idx < dashPbaStepIdx
-                        ? "bg-emerald-500"
-                        : idx === dashPbaStepIdx
-                          ? "bg-indigo-600"
-                          : "bg-slate-200"
-                    }`}
-                  />
-                ))}
+              {/* Jauge de progression 1 -> 5 + compteur Passage 1/3 */}
+              <div className="space-y-1.5 px-1">
+                <div className="flex items-center justify-between text-[11px] font-bold">
+                  <span className="text-indigo-700 font-mono">Passage {dashPbaRound} / 3</span>
+                  <div className="flex items-center gap-1">
+                    {[1, 2, 3].map((r) => (
+                      <span
+                        key={r}
+                        className={`h-2 w-5 rounded-full transition-all ${
+                          r < dashPbaRound
+                            ? "bg-emerald-500"
+                            : r === dashPbaRound
+                              ? "bg-indigo-600"
+                              : "bg-slate-200"
+                        }`}
+                      />
+                    ))}
+                  </div>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  {selectedDashPba.points.map((pt, idx) => (
+                    <button
+                      key={pt.step}
+                      type="button"
+                      onClick={() => scrollToDashCard(idx)}
+                      aria-label={`Aller au point ${pt.step}`}
+                      className={`h-2 flex-1 rounded-full transition-all ${
+                        dashPbaStepIdx >= selectedDashPba.points.length || idx < dashPbaStepIdx
+                          ? "bg-emerald-500"
+                          : idx === dashPbaStepIdx
+                            ? "bg-indigo-600"
+                            : "bg-slate-200"
+                      }`}
+                    />
+                  ))}
+                </div>
               </div>
 
               <div
@@ -1680,7 +1701,12 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({
                       dashEdgeTouchXRef.current = null;
                       const t = e.changedTouches[0];
                       if (startX !== null && t && t.clientX - startX > 40) {
-                        selectDashPba(prevDashPba.number);
+                        if (dashPbaRound > 1) {
+                          setDashPbaRound((r) => (r - 1) as 1 | 2 | 3);
+                          scrollToDashCard(0);
+                        } else {
+                          selectDashPba(prevDashPba.number);
+                        }
                       }
                     }}
                     className="w-[82%] sm:w-[220px] shrink-0 snap-center p-4 rounded-3xl bg-slate-50 border border-slate-200/90 shadow-[0_8px_20px_-6px_rgba(15,23,42,0.12)] flex flex-col items-center text-center gap-2.5 select-none"
@@ -1703,37 +1729,62 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({
                   </div>
                 ))}
 
-                {/* 6e carte : Fin de circuit (swipe gauche -> circuit suivant, sans bouton) */}
+                {/* 6e carte : Fin de passage (1/3, 2/3) ou Fin de circuit (3/3) */}
                 <div
                   onTouchStart={(e) => {
                     const t = e.touches[0];
                     dashEdgeTouchXRef.current = t ? t.clientX : null;
                   }}
                   onTouchEnd={(e) => {
-                    if (!nextDashPba) return;
                     const startX = dashEdgeTouchXRef.current;
                     dashEdgeTouchXRef.current = null;
                     const t = e.changedTouches[0];
                     if (startX !== null && t && t.clientX - startX < -40) {
-                      selectDashPba(nextDashPba.number);
+                      if (dashPbaRound < 3) {
+                        setDashPbaRound((r) => (r + 1) as 1 | 2 | 3);
+                        if (dashCarouselRef.current) {
+                          dashCarouselRef.current.scrollTo({ left: 0, behavior: "auto" });
+                        }
+                        setDashPbaStepIdx(0);
+                      } else if (nextDashPba) {
+                        selectDashPba(nextDashPba.number);
+                      }
                     }
                   }}
                   className="w-[82%] sm:w-[220px] shrink-0 snap-center p-5 rounded-3xl bg-emerald-50 border border-emerald-200 shadow-[0_8px_20px_-6px_rgba(16,185,129,0.18)] flex flex-col items-center justify-center text-center gap-3 select-none"
                 >
                   <Sparkles className="h-7 w-7 text-emerald-600" />
-                  <div className="space-y-1">
-                    <h5 className="text-sm font-extrabold text-emerald-950">
-                      Circuit {selectedDashPba.number} terminé !
-                    </h5>
-                    <p className="text-xs text-emerald-800">
-                      Prenez une grande respiration
-                      {selectedDashPba.ecranNeutre ? " en visualisant l'écran neutre." : "."}
-                    </p>
-                  </div>
-                  {nextDashPba && (
-                    <p className="text-[11px] font-bold text-emerald-700 pt-1">
-                      ← Glissez à gauche pour le circuit {nextDashPba.number}
-                    </p>
+                  {dashPbaRound < 3 ? (
+                    <>
+                      <div className="space-y-1">
+                        <h5 className="text-sm font-extrabold text-emerald-950">
+                          Passage {dashPbaRound} / 3 terminé !
+                        </h5>
+                        <p className="text-xs text-emerald-800">
+                          Chaque circuit se fait 3 fois de suite.
+                        </p>
+                      </div>
+                      <p className="text-[11px] font-bold text-emerald-700 pt-1">
+                        ← Glissez à gauche pour le passage {dashPbaRound + 1} / 3
+                      </p>
+                    </>
+                  ) : (
+                    <>
+                      <div className="space-y-1">
+                        <h5 className="text-sm font-extrabold text-emerald-950">
+                          Circuit {selectedDashPba.number} terminé (3/3) !
+                        </h5>
+                        <p className="text-xs text-emerald-800">
+                          Prenez une grande respiration
+                          {selectedDashPba.ecranNeutre ? " en visualisant l'écran neutre." : "."}
+                        </p>
+                      </div>
+                      {nextDashPba && (
+                        <p className="text-[11px] font-bold text-emerald-700 pt-1">
+                          ← Glissez à gauche pour le circuit {nextDashPba.number}
+                        </p>
+                      )}
+                    </>
                   )}
                 </div>
               </div>
