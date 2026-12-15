@@ -1735,11 +1735,12 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({
                     const t = e.touches[0];
                     dashEdgeTouchXRef.current = t ? t.clientX : null;
                   }}
-                  onTouchEnd={(e) => {
+                  onTouchMove={(e) => {
                     const startX = dashEdgeTouchXRef.current;
-                    dashEdgeTouchXRef.current = null;
-                    const t = e.changedTouches[0];
-                    if (startX !== null && t && t.clientX - startX < -40) {
+                    const t = e.touches[0];
+                    if (startX === null || !t) return;
+                    if (t.clientX - startX < -35) {
+                      dashEdgeTouchXRef.current = null;
                       if (dashPbaRound < 3) {
                         setDashPbaRound((r) => (r + 1) as 1 | 2 | 3);
                         if (dashCarouselRef.current) {
@@ -1750,6 +1751,9 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({
                         selectDashPba(nextDashPba.number);
                       }
                     }
+                  }}
+                  onTouchEnd={() => {
+                    dashEdgeTouchXRef.current = null;
                   }}
                   className="w-[82%] sm:w-[220px] shrink-0 snap-center p-5 rounded-3xl bg-emerald-50 border border-emerald-200 shadow-[0_8px_20px_-6px_rgba(16,185,129,0.18)] flex flex-col items-center justify-center text-center gap-3 select-none"
                 >
@@ -1787,6 +1791,7 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({
                     </>
                   )}
                 </div>
+                <div className="w-10 shrink-0" aria-hidden="true" />
               </div>
             </div>
           )}

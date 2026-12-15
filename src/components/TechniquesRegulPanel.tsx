@@ -398,11 +398,12 @@ export const TechniquesRegulPanel: React.FC = () => {
                   const t = e.touches[0];
                   edgeCardTouchXRef.current = t ? t.clientX : null;
                 }}
-                onTouchEnd={(e) => {
+                onTouchMove={(e) => {
                   const startX = edgeCardTouchXRef.current;
-                  edgeCardTouchXRef.current = null;
-                  const t = e.changedTouches[0];
-                  if (startX !== null && t && t.clientX - startX < -40) {
+                  const t = e.touches[0];
+                  if (startX === null || !t) return;
+                  if (t.clientX - startX < -35) {
+                    edgeCardTouchXRef.current = null;
                     if (mobileRound < 3) {
                       setMobileRound((r) => (r + 1) as 1 | 2 | 3);
                       if (carouselRef.current) {
@@ -413,6 +414,9 @@ export const TechniquesRegulPanel: React.FC = () => {
                       handleSelectCircuit(nextCircuit.number);
                     }
                   }
+                }}
+                onTouchEnd={() => {
+                  edgeCardTouchXRef.current = null;
                 }}
                 className="w-[86%] shrink-0 snap-center p-5 rounded-3xl bg-emerald-50 border border-emerald-200 shadow-[0_8px_20px_-6px_rgba(16,185,129,0.18)] flex flex-col items-center justify-center text-center gap-3 select-none"
               >
@@ -448,6 +452,7 @@ export const TechniquesRegulPanel: React.FC = () => {
                   </>
                 )}
               </div>
+              <div className="w-10 shrink-0" aria-hidden="true" />
             </div>
           </div>
 
