@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useRef, useState } from "react";
 import {
   Check,
   ChevronRight,
@@ -45,10 +45,12 @@ export const TechniquesRegulPanel: React.FC = () => {
   const [selectedNumber, setSelectedNumber] = useState<number>(10); // Circuit 10 en premier par défaut
   const [checkedSteps, setCheckedSteps] = useState<number[]>([]);
   const [showRules, setShowRules] = useState(false);
-  // Mode guidé mobile (Proposition A)
+  // Mode guidé mobile (Proposition A + swipe tactile)
   const [mobileStepIdx, setMobileStepIdx] = useState(0);
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const [mobileFinished, setMobileFinished] = useState(false);
+  const [swipeOffset, setSwipeOffset] = useState(0);
+  const touchStartRef = useRef<{ x: number; y: number } | null>(null);
 
   // EFT state
   const [eftIssue, setEftIssue] = useState("");
@@ -310,9 +312,53 @@ export const TechniquesRegulPanel: React.FC = () => {
             ) : (
               (() => {
                 const pt = selectedCircuit.points[mobileStepIdx] ?? selectedCircuit.points[0];
+                const goNext = () => {
+                  if (mobileStepIdx < selectedCircuit.points.length - 1) {
+                    setMobileStepIdx((i) => i + 1);
+                  } else {
+                    setMobileFinished(true);
+                  }
+                };
+                const goPrev = () => {
+                  setMobileStepIdx((i) => Math.max(0, i - 1));
+                };
+
                 return (
-                  <div className="space-y-3">
-                    <div className="p-4 rounded-3xl bg-slate-50 border border-slate-200/90 flex flex-col items-center text-center gap-3">
+                  <div className="space-y-3 overflow-hidden">
+                    <div
+                      onTouchStart={(e) => {
+                        const t = e.touches[0];
+                        if (t) touchStartRef.current = { x: t.clientX, y: t.clientY };
+                      }}
+                      onTouchMove={(e) => {
+                        if (!touchStartRef.current) return;
+                        const t = e.touches[0];
+                        if (!t) return;
+                        const dx = t.clientX - touchStartRef.current.x;
+                        const dy = t.clientY - touchStartRef.current.y;
+                        if (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 8) {
+                          setSwipeOffset(Math.max(-90, Math.min(90, dx)));
+                        }
+                      }}
+                      onTouchEnd={() => {
+                        if (swipeOffset < -45) {
+                          goNext();
+                        } else if (swipeOffset > 45 && mobileStepIdx > 0) {
+                          goPrev();
+                        }
+                        touchStartRef.current = null;
+                        setSwipeOffset(0);
+                      }}
+                      onTouchCancel={() => {
+                        touchStartRef.current = null;
+                        setSwipeOffset(0);
+                      }}
+                      style={{
+                        transform: `translateX(${swipeOffset}px)`,
+                        transition: swipeOffset === 0 ? "transform 180ms ease-out" : "none",
+                      }}
+                      className="p-4 rounded-3xl bg-slate-50 border border-slate-200/90 flex flex-col items-center text-center gap-3 touch-pan-y select-none"
+                    >
                       <PbaPointDiagram
                         title={pt.title}
                         side={pt.side}
@@ -341,26 +387,23 @@ export const TechniquesRegulPanel: React.FC = () => {
                           </p>
                         )}
                       </div>
+                      <span className="text-[10px] font-semibold text-slate-400">
+                        ← Glissez pour changer de point →
+                      </span>
                     </div>
 
                     <div className="flex items-center gap-2">
                       <button
                         type="button"
                         disabled={mobileStepIdx === 0}
-                        onClick={() => setMobileStepIdx((i) => Math.max(0, i - 1))}
+                        onClick={goPrev}
                         className="px-4 py-3.5 rounded-2xl border border-slate-200 bg-white text-xs font-bold text-slate-700 disabled:opacity-40"
                       >
                         ← Préc.
                       </button>
                       <button
                         type="button"
-                        onClick={() => {
-                          if (mobileStepIdx < selectedCircuit.points.length - 1) {
-                            setMobileStepIdx((i) => i + 1);
-                          } else {
-                            setMobileFinished(true);
-                          }
-                        }}
+                        onClick={goNext}
                         className="flex-1 py-3.5 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-extrabold shadow-sm"
                       >
                         {mobileStepIdx < selectedCircuit.points.length - 1
