@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ChevronLeft,
   ChevronRight,
@@ -826,6 +826,9 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({
   };
 
   const [activePbaNumber, setActivePbaNumber] = useState<number | null>(null);
+  const [dashPbaStepIdx, setDashPbaStepIdx] = useState(0);
+  const dashCarouselRef = useRef<HTMLDivElement | null>(null);
+  const dashEdgeTouchXRef = useRef<number | null>(null);
   const routinePbaCircuits = useMemo(
     () => PBA_CIRCUITS.filter((c) => PBA_ROUTINE_NUMBERS.includes(c.number)),
     []
@@ -834,6 +837,32 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({
     () => routinePbaCircuits.find((c) => c.number === activePbaNumber) ?? null,
     [activePbaNumber, routinePbaCircuits]
   );
+  const { prevDashPba, nextDashPba } = useMemo(() => {
+    if (!selectedDashPba) return { prevDashPba: null, nextDashPba: null };
+    const idx = routinePbaCircuits.findIndex((c) => c.number === selectedDashPba.number);
+    return {
+      prevDashPba: routinePbaCircuits[(idx - 1 + routinePbaCircuits.length) % routinePbaCircuits.length],
+      nextDashPba: routinePbaCircuits[(idx + 1) % routinePbaCircuits.length],
+    };
+  }, [routinePbaCircuits, selectedDashPba]);
+
+  const selectDashPba = (num: number | null) => {
+    setActivePbaNumber(num);
+    setDashPbaStepIdx(0);
+    if (dashCarouselRef.current) {
+      dashCarouselRef.current.scrollTo({ left: 0, behavior: "auto" });
+    }
+  };
+
+  const scrollToDashCard = (idx: number) => {
+    setDashPbaStepIdx(idx);
+    const el = dashCarouselRef.current;
+    if (!el) return;
+    const child = el.children[idx] as HTMLElement | undefined;
+    if (child) {
+      child.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
+    }
+  };
 
   const mainRecipe = recipes[0];
   const urgentDispute = disputes.find((d) => d.status === "action_requise") || disputes[0];
@@ -1568,7 +1597,7 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({
                 <button
                   key={c.number}
                   type="button"
-                  onClick={() => setActivePbaNumber(active ? null : c.number)}
+                  onClick={() => selectDashPba(active ? null : c.number)}
                   className={`px-3 py-1.5 rounded-2xl text-xs font-bold border shrink-0 transition-all flex items-center gap-1.5 ${
                     active
                       ? "bg-indigo-600 text-white border-indigo-600 shadow-xs"
@@ -1590,17 +1619,71 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({
                 </p>
                 <button
                   type="button"
-                  onClick={() => setActivePbaNumber(null)}
+                  onClick={() => selectDashPba(null)}
                   className="text-[11px] font-semibold text-slate-400 hover:text-slate-700 shrink-0"
                 >
                   Fermer
                 </button>
               </div>
-              <div className="flex gap-3 overflow-x-auto snap-x snap-mandatory scroll-smooth py-2 px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-                {selectedDashPba.points.map((pt) => (
+
+              {/* Jauge de progression 1 -> 5 */}
+              <div className="flex items-center gap-1.5 px-1">
+                {selectedDashPba.points.map((pt, idx) => (
+                  <button
+                    key={pt.step}
+                    type="button"
+                    onClick={() => scrollToDashCard(idx)}
+                    aria-label={`Aller au point ${pt.step}`}
+                    className={`h-2 flex-1 rounded-full transition-all ${
+                      dashPbaStepIdx >= selectedDashPba.points.length || idx < dashPbaStepIdx
+                        ? "bg-emerald-500"
+                        : idx === dashPbaStepIdx
+                          ? "bg-indigo-600"
+                          : "bg-slate-200"
+                    }`}
+                  />
+                ))}
+              </div>
+
+              <div
+                ref={dashCarouselRef}
+                onScroll={() => {
+                  const el = dashCarouselRef.current;
+                  if (!el) return;
+                  const center = el.scrollLeft + el.clientWidth / 2;
+                  let closest = 0;
+                  let bestDist = Infinity;
+                  Array.from(el.children).forEach((child, idx) => {
+                    const htmlChild = child as HTMLElement;
+                    const childCenter = htmlChild.offsetLeft + htmlChild.offsetWidth / 2;
+                    const dist = Math.abs(childCenter - center);
+                    if (dist < bestDist) {
+                      bestDist = dist;
+                      closest = idx;
+                    }
+                  });
+                  if (closest !== dashPbaStepIdx) setDashPbaStepIdx(closest);
+                }}
+                className="flex gap-3 overflow-x-auto snap-x snap-mandatory scroll-smooth py-3 px-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+              >
+                {selectedDashPba.points.map((pt, idx) => (
                   <div
                     key={pt.step}
-                    className="w-[72%] sm:w-[210px] shrink-0 snap-center p-3 rounded-2xl bg-slate-50 border border-slate-200/90 shadow-[0_6px_16px_-6px_rgba(15,23,42,0.12)] flex flex-col items-center text-center gap-2"
+                    onTouchStart={(e) => {
+                      if (idx !== 0) return;
+                      const t = e.touches[0];
+                      dashEdgeTouchXRef.current = t ? t.clientX : null;
+                    }}
+                    onTouchEnd={(e) => {
+                      if (idx !== 0 || !prevDashPba) return;
+                      const startX = dashEdgeTouchXRef.current;
+                      dashEdgeTouchXRef.current = null;
+                      const t = e.changedTouches[0];
+                      if (startX !== null && t && t.clientX - startX > 40) {
+                        selectDashPba(prevDashPba.number);
+                      }
+                    }}
+                    className="w-[82%] sm:w-[220px] shrink-0 snap-center p-4 rounded-3xl bg-slate-50 border border-slate-200/90 shadow-[0_8px_20px_-6px_rgba(15,23,42,0.12)] flex flex-col items-center text-center gap-2.5 select-none"
                   >
                     <PbaPointDiagram
                       title={pt.title}
@@ -1609,16 +1692,50 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({
                       size="card"
                     />
                     <div className="space-y-0.5">
-                      <span className="text-[10px] font-mono font-extrabold text-indigo-600 block">
-                        Point {pt.step}/5 {pt.side ? `· ${pt.side}` : ""}
+                      <span className="text-[11px] font-mono font-extrabold text-indigo-600 block">
+                        Point {pt.step} / 5 {pt.side ? `· ${pt.side}` : ""}
                       </span>
-                      <p className="text-xs font-bold text-slate-900 leading-tight">{pt.title}</p>
+                      <p className="text-xs font-extrabold text-slate-900 leading-tight">{pt.title}</p>
                       {pt.detail && (
-                        <p className="text-[10px] text-slate-600 leading-snug">{pt.detail}</p>
+                        <p className="text-[11px] text-slate-600 leading-snug">{pt.detail}</p>
                       )}
                     </div>
                   </div>
                 ))}
+
+                {/* 6e carte : Fin de circuit (swipe gauche -> circuit suivant, sans bouton) */}
+                <div
+                  onTouchStart={(e) => {
+                    const t = e.touches[0];
+                    dashEdgeTouchXRef.current = t ? t.clientX : null;
+                  }}
+                  onTouchEnd={(e) => {
+                    if (!nextDashPba) return;
+                    const startX = dashEdgeTouchXRef.current;
+                    dashEdgeTouchXRef.current = null;
+                    const t = e.changedTouches[0];
+                    if (startX !== null && t && t.clientX - startX < -40) {
+                      selectDashPba(nextDashPba.number);
+                    }
+                  }}
+                  className="w-[82%] sm:w-[220px] shrink-0 snap-center p-5 rounded-3xl bg-emerald-50 border border-emerald-200 shadow-[0_8px_20px_-6px_rgba(16,185,129,0.18)] flex flex-col items-center justify-center text-center gap-3 select-none"
+                >
+                  <Sparkles className="h-7 w-7 text-emerald-600" />
+                  <div className="space-y-1">
+                    <h5 className="text-sm font-extrabold text-emerald-950">
+                      Circuit {selectedDashPba.number} terminé !
+                    </h5>
+                    <p className="text-xs text-emerald-800">
+                      Prenez une grande respiration
+                      {selectedDashPba.ecranNeutre ? " en visualisant l'écran neutre." : "."}
+                    </p>
+                  </div>
+                  {nextDashPba && (
+                    <p className="text-[11px] font-bold text-emerald-700 pt-1">
+                      ← Glissez à gauche pour le circuit {nextDashPba.number}
+                    </p>
+                  )}
+                </div>
               </div>
             </div>
           )}
