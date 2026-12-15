@@ -49,6 +49,7 @@ export const TechniquesRegulPanel: React.FC = () => {
   const [mobileStepIdx, setMobileStepIdx] = useState(0);
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const carouselRef = useRef<HTMLDivElement | null>(null);
+  const endCardTouchXRef = useRef<number | null>(null);
 
   const scrollToMobileCard = (idx: number) => {
     setMobileStepIdx(idx);
@@ -91,6 +92,12 @@ export const TechniquesRegulPanel: React.FC = () => {
       carouselRef.current.scrollTo({ left: 0, behavior: "auto" });
     }
   };
+
+  const nextCircuit = (() => {
+    const list = filteredCircuits.length > 0 ? filteredCircuits : PBA_CIRCUITS;
+    const idx = list.findIndex((c) => c.number === selectedCircuit.number);
+    return list[(idx + 1) % list.length];
+  })();
 
   const toggleStep = (step: number) => {
     setCheckedSteps((prev) =>
@@ -342,8 +349,22 @@ export const TechniquesRegulPanel: React.FC = () => {
                 </div>
               ))}
 
-              {/* 6e carte : Fin de circuit */}
-              <div className="w-[86%] shrink-0 snap-center p-5 rounded-3xl bg-emerald-50 border border-emerald-200 shadow-xs flex flex-col items-center justify-center text-center gap-3">
+              {/* 6e carte : Fin de circuit (swipe gauche -> circuit suivant, sans bouton) */}
+              <div
+                onTouchStart={(e) => {
+                  const t = e.touches[0];
+                  endCardTouchXRef.current = t ? t.clientX : null;
+                }}
+                onTouchEnd={(e) => {
+                  const startX = endCardTouchXRef.current;
+                  endCardTouchXRef.current = null;
+                  const t = e.changedTouches[0];
+                  if (startX !== null && t && t.clientX - startX < -40) {
+                    handleSelectCircuit(nextCircuit.number);
+                  }
+                }}
+                className="w-[86%] shrink-0 snap-center p-5 rounded-3xl bg-emerald-50 border border-emerald-200 shadow-xs flex flex-col items-center justify-center text-center gap-3 select-none"
+              >
                 <Sparkles className="h-8 w-8 text-emerald-600" />
                 <div className="space-y-1">
                   <h5 className="text-sm font-extrabold text-emerald-950">
@@ -354,22 +375,9 @@ export const TechniquesRegulPanel: React.FC = () => {
                     {selectedCircuit.ecranNeutre ? " en visualisant l'écran neutre." : "."}
                   </p>
                 </div>
-                <div className="flex gap-2 w-full pt-2">
-                  <button
-                    type="button"
-                    onClick={() => scrollToMobileCard(0)}
-                    className="flex-1 py-3 rounded-2xl bg-white border border-emerald-300 text-emerald-900 text-xs font-bold"
-                  >
-                    Refaire
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setMobileDrawerOpen(true)}
-                    className="flex-1 py-3 rounded-2xl bg-slate-900 text-white text-xs font-bold"
-                  >
-                    Autre circuit
-                  </button>
-                </div>
+                <p className="text-[11px] font-bold text-emerald-700 pt-1">
+                  ← Glissez à gauche pour le circuit {nextCircuit.number}
+                </p>
               </div>
             </div>
           </div>
