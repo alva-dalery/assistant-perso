@@ -49,7 +49,7 @@ export const TechniquesRegulPanel: React.FC = () => {
   const [mobileStepIdx, setMobileStepIdx] = useState(0);
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const carouselRef = useRef<HTMLDivElement | null>(null);
-  const endCardTouchXRef = useRef<number | null>(null);
+  const edgeCardTouchXRef = useRef<number | null>(null);
 
   const scrollToMobileCard = (idx: number) => {
     setMobileStepIdx(idx);
@@ -93,10 +93,13 @@ export const TechniquesRegulPanel: React.FC = () => {
     }
   };
 
-  const nextCircuit = (() => {
+  const { prevCircuit, nextCircuit } = (() => {
     const list = filteredCircuits.length > 0 ? filteredCircuits : PBA_CIRCUITS;
     const idx = list.findIndex((c) => c.number === selectedCircuit.number);
-    return list[(idx + 1) % list.length];
+    return {
+      prevCircuit: list[(idx - 1 + list.length) % list.length],
+      nextCircuit: list[(idx + 1) % list.length],
+    };
   })();
 
   const toggleStep = (step: number) => {
@@ -313,9 +316,23 @@ export const TechniquesRegulPanel: React.FC = () => {
               }}
               className="flex gap-3 overflow-x-auto snap-x snap-mandatory scroll-smooth pb-2 px-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
             >
-              {selectedCircuit.points.map((pt) => (
+              {selectedCircuit.points.map((pt, idx) => (
                 <div
                   key={pt.step}
+                  onTouchStart={(e) => {
+                    if (idx !== 0) return;
+                    const t = e.touches[0];
+                    edgeCardTouchXRef.current = t ? t.clientX : null;
+                  }}
+                  onTouchEnd={(e) => {
+                    if (idx !== 0) return;
+                    const startX = edgeCardTouchXRef.current;
+                    edgeCardTouchXRef.current = null;
+                    const t = e.changedTouches[0];
+                    if (startX !== null && t && t.clientX - startX > 40) {
+                      handleSelectCircuit(prevCircuit.number);
+                    }
+                  }}
                   className="w-[86%] shrink-0 snap-center p-4 rounded-3xl bg-slate-50 border border-slate-200/90 shadow-xs flex flex-col items-center text-center gap-3 select-none"
                 >
                   <PbaPointDiagram
@@ -353,11 +370,11 @@ export const TechniquesRegulPanel: React.FC = () => {
               <div
                 onTouchStart={(e) => {
                   const t = e.touches[0];
-                  endCardTouchXRef.current = t ? t.clientX : null;
+                  edgeCardTouchXRef.current = t ? t.clientX : null;
                 }}
                 onTouchEnd={(e) => {
-                  const startX = endCardTouchXRef.current;
-                  endCardTouchXRef.current = null;
+                  const startX = edgeCardTouchXRef.current;
+                  edgeCardTouchXRef.current = null;
                   const t = e.changedTouches[0];
                   if (startX !== null && t && t.clientX - startX < -40) {
                     handleSelectCircuit(nextCircuit.number);
