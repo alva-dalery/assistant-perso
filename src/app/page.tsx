@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Sidebar } from "@/components/Sidebar";
+import { MobileBottomBar } from "@/components/MobileBottomBar";
 import { BrainDumpModal } from "@/components/BrainDumpModal";
 import { FocusModeView } from "@/components/FocusModeView";
 
@@ -1509,7 +1510,7 @@ export default function Home() {
         {/* Module Canvas */}
         <main
           ref={mainScrollRef}
-          className="flex-1 min-h-0 overflow-y-auto px-3.5 md:px-8 pt-3 md:pt-6 pb-12 w-full"
+          className="flex-1 min-h-0 overflow-y-auto px-3.5 md:px-8 pt-3 md:pt-6 pb-24 md:pb-12 w-full"
         >
           {appState.user.focusMode ? (
             <FocusModeView
@@ -1780,6 +1781,16 @@ export default function Home() {
           )}
         </main>
       </div>
+
+      {/* Mobile Bottom Tab Bar */}
+      {!appState.user.focusMode && (
+        <MobileBottomBar
+          currentModule={currentModule}
+          pendingEmailsCount={pendingEmailsCount}
+          onSelectModule={navigateToModule}
+          onOpenBrainDump={() => setIsBrainDumpOpen(true)}
+        />
+      )}
 
       {/* Brain Dump Modal */}
       <BrainDumpModal

@@ -7,7 +7,6 @@ import {
   Search,
   Sparkles,
   BookOpen,
-  X,
 } from "lucide-react";
 import {
   EFT_POINTS,
@@ -17,14 +16,13 @@ import {
   PBA_ROUTINE_NUMBERS,
   type PbaCategory,
   type PbaCircuit,
-  type PbaPoint,
 } from "@/lib/techniquesData";
 import { PbaPointDiagram } from "@/components/PbaPointDiagram";
 
 type PbaFilter = "routine" | PbaCategory | "all";
 
 const FILTER_TABS: Array<{ id: PbaFilter; label: string }> = [
-  { id: "routine", label: `Routine (${PBA_ROUTINE_NUMBERS.length})` },
+  { id: "routine", label: `★ Routine (${PBA_ROUTINE_NUMBERS.length})` },
   { id: "emotionnel", label: "Émotionnel" },
   { id: "mental", label: "Mental & Focus" },
   { id: "energie", label: "Énergétique" },
@@ -44,10 +42,13 @@ export const TechniquesRegulPanel: React.FC = () => {
   // PBA state
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState<PbaFilter>("routine");
-  const [selectedNumber, setSelectedNumber] = useState<number>(3); // Circuit 3 (Stress/Anxiété) par défaut
+  const [selectedNumber, setSelectedNumber] = useState<number>(10); // Circuit 10 en premier par défaut
   const [checkedSteps, setCheckedSteps] = useState<number[]>([]);
   const [showRules, setShowRules] = useState(false);
-  const [zoomPoint, setZoomPoint] = useState<PbaPoint | null>(null);
+  // Mode guidé mobile (Proposition A)
+  const [mobileStepIdx, setMobileStepIdx] = useState(0);
+  const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
+  const [mobileFinished, setMobileFinished] = useState(false);
 
   // EFT state
   const [eftIssue, setEftIssue] = useState("");
@@ -74,6 +75,9 @@ export const TechniquesRegulPanel: React.FC = () => {
   const handleSelectCircuit = (num: number) => {
     setSelectedNumber(num);
     setCheckedSteps([]);
+    setMobileStepIdx(0);
+    setMobileFinished(false);
+    setMobileDrawerOpen(false);
   };
 
   const toggleStep = (step: number) => {
@@ -189,8 +193,189 @@ export const TechniquesRegulPanel: React.FC = () => {
             ))}
           </div>
 
-          {/* Grille liste des circuits + fiche détaillée */}
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          {/* VUE MOBILE GUIDÉE 1 MAIN (Proposition A) */}
+          <div className="md:hidden space-y-3">
+            {/* Sélecteur compact + tiroir dépliable */}
+            <button
+              type="button"
+              onClick={() => setMobileDrawerOpen((v) => !v)}
+              className="w-full p-3.5 rounded-2xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2 text-left"
+            >
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <span className="text-[10px] font-mono font-extrabold px-2 py-0.5 rounded-full bg-indigo-600 text-white">
+                    Circuit {selectedCircuit.number}
+                  </span>
+                  {PBA_ROUTINE_NUMBERS.includes(selectedCircuit.number) && (
+                    <span className="text-[10px] font-bold text-rose-700">★ Routine</span>
+                  )}
+                </div>
+                <p className="text-xs font-extrabold text-slate-900 truncate mt-1">
+                  {selectedCircuit.title}
+                </p>
+              </div>
+              <span className="text-[11px] font-bold text-indigo-600 px-3 py-1.5 rounded-xl bg-indigo-50 shrink-0">
+                {mobileDrawerOpen ? "Fermer ▴" : "Changer ▾"}
+              </span>
+            </button>
+
+            {mobileDrawerOpen && (
+              <div className="space-y-1.5 max-h-64 overflow-y-auto p-2 rounded-2xl bg-slate-50 border border-slate-200">
+                {filteredCircuits.map((c) => {
+                  const active = c.number === selectedCircuit.number;
+                  return (
+                    <button
+                      key={c.number}
+                      type="button"
+                      onClick={() => handleSelectCircuit(c.number)}
+                      className={`w-full text-left p-2.5 rounded-xl border flex items-center gap-2.5 ${
+                        active
+                          ? "bg-indigo-50 border-indigo-300"
+                          : "bg-white border-slate-200/80"
+                      }`}
+                    >
+                      <span
+                        className={`h-6 w-6 rounded-lg font-mono text-xs font-extrabold flex items-center justify-center shrink-0 ${
+                          active ? "bg-indigo-600 text-white" : "bg-slate-100 text-slate-700"
+                        }`}
+                      >
+                        {c.number}
+                      </span>
+                      <div className="min-w-0">
+                        <p className="text-xs font-bold text-slate-900 truncate">{c.title}</p>
+                        {c.subtitle && (
+                          <p className="text-[10px] text-slate-500 truncate">{c.subtitle}</p>
+                        )}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            {/* Barre de progression 1 -> 5 */}
+            <div className="flex items-center gap-1.5 px-1">
+              {selectedCircuit.points.map((pt, idx) => (
+                <button
+                  key={pt.step}
+                  type="button"
+                  onClick={() => {
+                    setMobileFinished(false);
+                    setMobileStepIdx(idx);
+                  }}
+                  aria-label={`Aller au point ${pt.step}`}
+                  className={`h-2 flex-1 rounded-full transition-all ${
+                    mobileFinished || idx < mobileStepIdx
+                      ? "bg-emerald-500"
+                      : idx === mobileStepIdx
+                        ? "bg-indigo-600"
+                        : "bg-slate-200"
+                  }`}
+                />
+              ))}
+            </div>
+
+            {mobileFinished ? (
+              <div className="p-5 rounded-3xl bg-emerald-50 border border-emerald-200 text-center space-y-3">
+                <Sparkles className="h-7 w-7 text-emerald-600 mx-auto" />
+                <div className="space-y-1">
+                  <h5 className="text-sm font-extrabold text-emerald-950">
+                    Circuit {selectedCircuit.number} terminé !
+                  </h5>
+                  <p className="text-xs text-emerald-800">
+                    Prenez une grande respiration
+                    {selectedCircuit.ecranNeutre ? " en visualisant l'écran neutre." : "."}
+                  </p>
+                </div>
+                <div className="flex gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileFinished(false);
+                      setMobileStepIdx(0);
+                    }}
+                    className="flex-1 py-3 rounded-2xl bg-white border border-emerald-300 text-emerald-900 text-xs font-bold"
+                  >
+                    Refaire
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setMobileDrawerOpen(true)}
+                    className="flex-1 py-3 rounded-2xl bg-slate-900 text-white text-xs font-bold"
+                  >
+                    Autre circuit
+                  </button>
+                </div>
+              </div>
+            ) : (
+              (() => {
+                const pt = selectedCircuit.points[mobileStepIdx] ?? selectedCircuit.points[0];
+                return (
+                  <div className="space-y-3">
+                    <div className="p-4 rounded-3xl bg-slate-50 border border-slate-200/90 flex flex-col items-center text-center gap-3">
+                      <PbaPointDiagram
+                        title={pt.title}
+                        side={pt.side}
+                        detail={pt.detail}
+                        size="lg"
+                      />
+                      <div className="space-y-1">
+                        <div className="flex items-center justify-center gap-2 flex-wrap">
+                          <span className="text-xs font-mono font-extrabold text-indigo-600">
+                            Point {pt.step} / 5
+                          </span>
+                          {pt.side && (
+                            <span
+                              className={`text-[10px] font-extrabold px-2 py-0.5 rounded-md border ${
+                                SIDE_BADGE[pt.side]
+                              }`}
+                            >
+                              {pt.side}
+                            </span>
+                          )}
+                        </div>
+                        <h5 className="text-sm font-extrabold text-slate-900">{pt.title}</h5>
+                        {pt.detail && (
+                          <p className="text-xs text-slate-600 leading-relaxed max-w-xs mx-auto">
+                            {pt.detail}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={mobileStepIdx === 0}
+                        onClick={() => setMobileStepIdx((i) => Math.max(0, i - 1))}
+                        className="px-4 py-3.5 rounded-2xl border border-slate-200 bg-white text-xs font-bold text-slate-700 disabled:opacity-40"
+                      >
+                        ← Préc.
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (mobileStepIdx < selectedCircuit.points.length - 1) {
+                            setMobileStepIdx((i) => i + 1);
+                          } else {
+                            setMobileFinished(true);
+                          }
+                        }}
+                        className="flex-1 py-3.5 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-extrabold shadow-sm"
+                      >
+                        {mobileStepIdx < selectedCircuit.points.length - 1
+                          ? `Point suivant (${mobileStepIdx + 2}/5) →`
+                          : "Terminer le circuit ✓"}
+                      </button>
+                    </div>
+                  </div>
+                );
+              })()
+            )}
+          </div>
+
+          {/* VUE DESKTOP : Grille liste des circuits + fiche détaillée */}
+          <div className="hidden md:grid grid-cols-1 lg:grid-cols-12 gap-4">
             {/* Liste des circuits */}
             <div className="lg:col-span-4 space-y-1.5 max-h-[540px] overflow-y-auto pr-1">
               {filteredCircuits.length === 0 ? (
@@ -294,15 +479,7 @@ export const TechniquesRegulPanel: React.FC = () => {
                           : "bg-white border-slate-200/80 hover:border-indigo-300 shadow-xs"
                       }`}
                     >
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setZoomPoint(pt);
-                        }}
-                        title="Agrandir le schéma"
-                        className="w-full relative group"
-                      >
+                      <div className="w-full relative">
                         <PbaPointDiagram
                           title={pt.title}
                           side={pt.side}
@@ -318,7 +495,7 @@ export const TechniquesRegulPanel: React.FC = () => {
                         >
                           {done ? <Check className="h-3.5 w-3.5 stroke-[3]" /> : pt.step}
                         </span>
-                      </button>
+                      </div>
 
                       <div className="space-y-1 px-0.5">
                         <div className="flex items-center gap-1.5 flex-wrap">
@@ -489,57 +666,6 @@ export const TechniquesRegulPanel: React.FC = () => {
                 </button>
               );
             })}
-          </div>
-        </div>
-      )}
-
-      {/* Modale zoom schéma d'un point PBA */}
-      {zoomPoint && (
-        <div
-          onClick={() => setZoomPoint(null)}
-          className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4"
-        >
-          <div
-            onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-xs rounded-3xl bg-white border border-slate-200 shadow-xl p-5 space-y-4 text-center"
-          >
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-mono font-extrabold text-indigo-700">
-                Point {zoomPoint.step} / 5
-              </span>
-              <button
-                type="button"
-                onClick={() => setZoomPoint(null)}
-                className="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-            <div className="flex justify-center">
-              <PbaPointDiagram
-                title={zoomPoint.title}
-                side={zoomPoint.side}
-                detail={zoomPoint.detail}
-                size="lg"
-              />
-            </div>
-            <div className="space-y-1">
-              <div className="flex items-center justify-center gap-2 flex-wrap">
-                <h6 className="text-sm font-extrabold text-slate-900">{zoomPoint.title}</h6>
-                {zoomPoint.side && (
-                  <span
-                    className={`text-[10px] font-extrabold px-2 py-0.5 rounded-md border ${
-                      SIDE_BADGE[zoomPoint.side]
-                    }`}
-                  >
-                    {zoomPoint.side}
-                  </span>
-                )}
-              </div>
-              {zoomPoint.detail && (
-                <p className="text-xs text-slate-600 leading-relaxed">{zoomPoint.detail}</p>
-              )}
-            </div>
           </div>
         </div>
       )}
