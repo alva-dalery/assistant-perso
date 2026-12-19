@@ -19,7 +19,6 @@ import { TdahTagModule } from "@/components/modules/TdahTagModule";
 import { CultureModule } from "@/components/modules/CultureModule";
 import { HistoriqueModule } from "@/components/modules/HistoriqueModule";
 import { ParametresModule } from "@/components/modules/ParametresModule";
-import { VoyageModule } from "@/components/modules/VoyageModule";
 
 import {
   addBooksToCulture,
@@ -1700,8 +1699,12 @@ export default function Home() {
               )}
 
               {currentModule === "voyage" && (
-                <div className="w-full pt-2">
-                  <VoyageModule />
+                <div className="w-full h-[calc(100vh-1rem)]">
+                  <iframe
+                    src="/voyage-thailande/index.html"
+                    title="Voyage Thaïlande 2026"
+                    className="w-full h-full border-0 bg-transparent"
+                  />
                 </div>
               )}
 
