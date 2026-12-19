@@ -536,6 +536,16 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({
   };
 
   const loadVoyageBudget = useCallback(async () => {
+    // Hydratation optimiste immédiate depuis localStorage (comme les autres modules)
+    try {
+      const rawExp = window.localStorage.getItem("thailande-2026-budget-v3");
+      if (rawExp) setVoyageExpenses(JSON.parse(rawExp) as VoyageExpenseItem[]);
+      const rawMonthly = window.localStorage.getItem("thailande-2026-monthly-budget-v2");
+      if (rawMonthly) setVoyageMonthlyBudget(parseFloat(rawMonthly) || 1500);
+      if (rawExp || rawMonthly) setVoyageLoaded(true);
+    } catch {
+      // ignore
+    }
     try {
       const res = await fetch("/api/voyage-budget", {
         credentials: "same-origin",
@@ -551,18 +561,22 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({
           if (typeof json.data.monthlyBudget === "number") {
             setVoyageMonthlyBudget(json.data.monthlyBudget);
           }
-          setVoyageLoaded(true);
-          return;
+          try {
+            window.localStorage.setItem(
+              "thailande-2026-budget-v3",
+              JSON.stringify(json.data.expenses)
+            );
+            if (typeof json.data.monthlyBudget === "number") {
+              window.localStorage.setItem(
+                "thailande-2026-monthly-budget-v2",
+                String(json.data.monthlyBudget)
+              );
+            }
+          } catch {
+            // ignore
+          }
         }
       }
-    } catch {
-      // fallback localStorage
-    }
-    try {
-      const rawExp = window.localStorage.getItem("thailande-2026-budget-v3");
-      if (rawExp) setVoyageExpenses(JSON.parse(rawExp) as VoyageExpenseItem[]);
-      const rawMonthly = window.localStorage.getItem("thailande-2026-monthly-budget-v2");
-      if (rawMonthly) setVoyageMonthlyBudget(parseFloat(rawMonthly) || 1500);
     } catch {
       // ignore
     }
@@ -1986,187 +2000,6 @@ export const DashboardModule: React.FC<DashboardModuleProps> = ({
                     </p>
                   </div>
                 )}
-              </div>
-            </div>
-          );
-        })()}
-
-        {/* 4 COMPACT WHITE MICRO-ACTION CARDS */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-          {/* Card 1: Priorité */}
-          <div
-            onClick={() => onNavigate(urgentDispute ? "litiges" : "projets")}
-            className="bg-white border border-slate-200/80 rounded-[2rem] p-4 text-slate-900 flex flex-col justify-between min-h-[120px] shadow-sm cursor-pointer hover:shadow-md transition-shadow"
-          >
-            <div className="flex items-center justify-between gap-1">
-              <div className="flex items-center gap-1.5 text-xs font-bold text-slate-700 uppercase tracking-wider">
-                <Scale className="h-4 w-4 text-amber-500" />
-                <span>Priorité</span>
-              </div>
-              <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 font-mono">
-                {urgentDisputesCount > 0 ? `${urgentDisputesCount} litige${urgentDisputesCount > 1 ? "s" : ""}` : `${openRemindersToday} rappel${openRemindersToday > 1 ? "s" : ""}`}
-              </span>
-            </div>
-            <p className="text-sm font-bold text-slate-900 font-jakarta line-clamp-2 mt-2 leading-snug">
-              {nextProjectTask
-                ? nextProjectTask.title
-                : urgentDispute
-                  ? urgentDispute.actionRequired
-                  : "Tout est à jour"}
-            </p>
-          </div>
-
-          {/* Card 2: Sport */}
-          <div
-            onClick={() => onNavigate("sport")}
-            className="bg-white border border-slate-200/80 rounded-[2rem] p-4 text-slate-900 flex flex-col justify-between min-h-[120px] shadow-sm cursor-pointer hover:shadow-md transition-shadow"
-          >
-            <div className="flex items-center gap-1.5 text-xs font-bold text-slate-700 uppercase tracking-wider">
-              <Dumbbell className="h-4 w-4 text-emerald-600" />
-              <span>Sport</span>
-            </div>
-            <div className="mt-2 space-y-1.5">
-              <p className="text-sm font-bold text-slate-900 font-jakarta leading-tight">
-                {user.energyToday === "low"
-                  ? "Mobilité douce 8 min"
-                  : user.energyToday === "medium"
-                    ? "Circuit dopamine 15 min"
-                    : "Session puissance 20 min"}
-              </p>
-              <span className="inline-flex items-center px-2.5 py-1 rounded-full bg-[#121316] text-white text-[11px] font-bold font-jakarta">
-                ▶ Démarrer
-              </span>
-            </div>
-          </div>
-
-          {/* Card 3: Food */}
-          <div
-            onClick={() => onNavigate("courses")}
-            className="bg-white border border-slate-200/80 rounded-[2rem] p-4 text-slate-900 flex flex-col justify-between min-h-[120px] shadow-sm cursor-pointer hover:shadow-md transition-shadow"
-          >
-            <div className="flex items-center justify-between gap-1">
-              <div className="flex items-center gap-1.5 text-xs font-bold text-slate-700 uppercase tracking-wider">
-                <Utensils className="h-4 w-4 text-sky-600" />
-                <span>Food</span>
-              </div>
-              <span className="text-[11px] font-bold text-slate-500 font-mono">
-                {avgYuka}/100
-              </span>
-            </div>
-            <p className="text-sm font-bold text-slate-900 font-jakarta line-clamp-2 mt-2 leading-snug">
-              {mainRecipe ? mainRecipe.title : `${pantry.length} produits en stock`}
-            </p>
-          </div>
-
-          {/* Card 4: Dressing */}
-          <div
-            onClick={() => onNavigate("dressing")}
-            className="bg-white border border-slate-200/80 rounded-[2rem] p-4 text-slate-900 flex flex-col justify-between min-h-[120px] shadow-sm cursor-pointer hover:shadow-md transition-shadow"
-          >
-            <div className="flex items-center gap-1.5 text-xs font-bold text-slate-700 uppercase tracking-wider">
-              <Shirt className="h-4 w-4 text-rose-500" />
-              <span>Dressing</span>
-            </div>
-            <p className="text-sm font-bold text-slate-900 font-jakarta line-clamp-2 mt-2 leading-snug">
-              {outfit ? outfit.title : "Tenues & Valise météo"}
-            </p>
-          </div>
-        </div>
-
-        {/* RAPPEL BIBLIOTHÈQUE LYON */}
-        {libraryBooks.length > 0 && (() => {
-          const urgentCount = libraryBooks.filter((b) => {
-            const due = b.dueDate ?? b.notes?.match(/(\d{4}-\d{2}-\d{2})/)?.[1];
-            if (!due) return false;
-            const days = Math.ceil((new Date(`${due}T23:59:59`).getTime() - Date.now()) / 86_400_000);
-            return !Number.isNaN(days) && days <= 7;
-          }).length;
-
-          return (
-            <div className="bg-amber-50/70 rounded-2xl border border-amber-200/80 p-4 space-y-3 shadow-sm">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <Library className="h-4 w-4 text-amber-700" />
-                  <h3 className="text-sm font-extrabold text-slate-900 tracking-tight">
-                    Livres à rendre — Bibliothèque Lyon
-                  </h3>
-                  <span className="text-[11px] font-bold bg-amber-600 text-white px-2 py-0.5 rounded-full">
-                    {libraryBooks.length}
-                  </span>
-                  {urgentCount > 0 && (
-                    <span className="text-[10px] font-bold bg-rose-100 text-rose-700 border border-rose-200 px-2 py-0.5 rounded-full">
-                      {urgentCount} urgent{urgentCount > 1 ? "s" : ""}
-                    </span>
-                  )}
-                </div>
-                <button
-                  type="button"
-                  onClick={() => onNavigate("culture")}
-                  className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-800 hover:text-amber-950 hover:underline"
-                >
-                  <span>Gérer dans Culture</span>
-                  <ArrowRight className="h-3 w-3" />
-                </button>
-              </div>
-
-              <div className="grid grid-cols-3 sm:grid-cols-6 md:grid-cols-8 lg:grid-cols-10 gap-2.5">
-                {libraryBooks.map((book) => {
-                  const due = book.dueDate ?? book.notes?.match(/(\d{4}-\d{2}-\d{2})/)?.[1] ?? null;
-                  const days = due
-                    ? Math.ceil((new Date(`${due}T23:59:59`).getTime() - Date.now()) / 86_400_000)
-                    : null;
-                  const overdue = days !== null && days < 0;
-                  const soon = days !== null && days >= 0 && days <= 7;
-                  const formattedDue = due
-                    ? new Date(`${due}T12:00:00`).toLocaleDateString("fr-FR", {
-                        day: "2-digit",
-                        month: "short",
-                      })
-                    : null;
-
-                  return (
-                    <button
-                      key={book.id}
-                      type="button"
-                      onClick={() => onNavigate("culture")}
-                      title={`${book.title}${formattedDue ? ` — À rendre le ${formattedDue}` : ""}`}
-                      aria-label={book.title}
-                      className={`group relative aspect-[2/3] rounded-lg overflow-hidden bg-white shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all ${
-                        overdue
-                          ? "ring-2 ring-rose-500"
-                          : soon
-                            ? "ring-2 ring-amber-500"
-                            : "ring-1 ring-black/10"
-                      }`}
-                    >
-                      {book.coverUrl ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img
-                          src={book.coverUrl}
-                          alt={book.title}
-                          className="h-full w-full object-cover"
-                        />
-                      ) : (
-                        <div className="h-full w-full bg-amber-100 flex items-center justify-center">
-                          <Library className="h-5 w-5 text-amber-700" />
-                        </div>
-                      )}
-                      {formattedDue && (
-                        <span
-                          className={`absolute bottom-1 right-1 px-1.5 py-0.5 rounded text-[9px] font-bold text-white shadow ${
-                            overdue
-                              ? "bg-rose-600/90"
-                              : soon
-                                ? "bg-amber-600/90"
-                                : "bg-slate-900/75"
-                          }`}
-                        >
-                          {formattedDue}
-                        </span>
-                      )}
-                    </button>
-                  );
-                })}
               </div>
             </div>
           );
